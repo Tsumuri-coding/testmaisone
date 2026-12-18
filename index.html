@@ -309,7 +309,7 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
     <details data-sec="areas">
       <summary>Surfaces (plan)</summary>
       <table id="areas"></table>
-      <p class="note">Hauteur de la construction 4,96 m · toit 4 pans à 30 % · débords 40 cm.</p>
+      <p class="note">Hauteur de la construction 4,96 m · arase 2,65 m · sous plafond 2,45 m · toit 4 pans à 30 % · débords 40 cm · murs du garage 22 cm.</p>
     </details>
     <p class="note legal">Rendu fait d'après les plans d'exécution provisoires. Les documents du CCMI prévalent sur toute représentation graphique.</p>
   </aside>
@@ -371,7 +371,9 @@ const T = 0.36;                          // murs extérieurs 2 + 20 + 14 cm
 const DEPTH = 9.37;                      // profondeur hors tout
 const uw  = v => 13.39 - 0.19 * v / DEPTH;   // face extérieure du mur ouest (mur sur limite, légèrement oblique)
 const uwi = v => uw(v) - T;                  // face intérieure
-const PLATE = 2.80, PLATE_W = 3.08;          // dessus des murs ; mur ouest monte jusqu'au toit
+const PLATE = 2.65, PLATE_W = 3.08;          // arase maçonnerie +2,65 (coupes AA et BB) ; mur ouest sur limite monté à +3,08 (caniveau nantais)
+const CEIL = 2.45;                           // hauteur sous plafond
+const TG = 0.22;                             // murs du garage non isolés : 2 cm d'enduit + 20 cm de blocs (plan : « 2/20 »)
 const GROUND = -0.20;                        // terrain fini autour de la maison (≈ 207,56 NGF)
 const GFLOOR = -0.16;                        // garage et terrasse
 const HOUSE_POS = { x: 13.09, z: 14.80 };    // coin sud-est de la maison dans le lot
@@ -382,10 +384,12 @@ const FLOORS = {                              // choix provisoires de la page CH
   screed:{ name: 'Chape (sol à la charge du client)', color: '#c3beb4' },
   parquet: { name: 'Parquet flottant contrecollé chêne, lames larges (chambres)', color: '#d4b88c' }
 };
-// Enduit : valeur calibrée pour le moteur 3D (éclairage non linéaire) afin que la façade au soleil rende l'échantillon #ea8f59 fourni.
+// Recalibré sur des photos de maisons réelles en Terre Orange : rendu mesuré ≈ #e5a874 au soleil (photo : #dca565) et ≈ #bc774a à l'ombre ;
+// la part d'éclairage propre (RENDER_EK) resserre l'écart soleil / ombre, trop fort avec la seule couleur de base.
+const RENDER_EK = 0.75;
 const PAL = {
   render: [
-    { n: 'Terre Orange O.80 (échantillon fourni)', c: '#c9320d', d: 1 }, { n: 'Sable', c: '#dcc7a3' },
+    { n: 'Terre Orange O.80 (échantillon fourni)', c: '#652410', d: 1 }, { n: 'Sable', c: '#dcc7a3' },
     { n: 'Blanc cassé', c: '#ebe6dc' }, { n: 'Gris pierre', c: '#b9b6af' }, { n: 'Ocre jaune', c: '#dcb56d' }
   ],
   roof: [
@@ -397,7 +401,7 @@ const PAL = {
 };
 const ROOMS = [   // nom, surface (m²), position du libellé dans le repère plan
   ['Entrée', 1.74, 9.0, 7.8], ['Cuisine', 10.88, 6.5, 7.6], ['WC', 1.56, 1.25, 4.8], ['Dégagement', 3.37, 4.0, 4.8],
-  ['Salle de bains', 5.57, 3.9, 7.8], ['Chambre 1', 9.89, 1.7, 7.1], ['Chambre 2', 10.57, 1.7, 2.3], ['Chambre 3', 10.57, 4.5, 2.3],
+  ['Salle de bains', 5.35, 3.9, 7.8], ['Chambre 1', 10.11, 1.7, 7.1], ['Chambre 2', 10.57, 1.7, 2.3], ['Chambre 3', 10.57, 4.5, 2.3],
   ['Séjour', 33.78, 8.6, 1.9], ['Placard', 1.39, 5.05, 5.78]
 ];
 
@@ -614,14 +618,14 @@ const matBeam = (p0, p1) => {
 };
 M.wall = std({ color: '#ffffff', map: TEX.render, bumpMap: TEX.render, bumpScale: 0.25, vertexColors: true });   // faces extérieures : enduit
 M.plain = std({ color: '#ffffff', vertexColors: true });                                                         // faces intérieures et tranches : lisses
-M.wall.emissive = new THREE.Color(PAL.render[0].c).multiplyScalar(0.3);   // léger éclairage propre : la façade à l'ombre reste proche de l'échantillon
+M.wall.emissive = new THREE.Color(PAL.render[0].c).multiplyScalar(RENDER_EK);   // léger éclairage propre : la façade à l'ombre reste proche de l'échantillon
 const CR = new THREE.Color(PAL.render[0].c), CI = new THREE.Color('#eeece6'), CS = new THREE.Color('#d7cfc2');
 /* Peintures des chambres : une teinte par pièce (les autres faces intérieures restent en CI). La conversion tient compte de l'éclairage « legacy » très lumineux, comme pour le mobilier. */
 const paintCol = hex => { const c = new THREE.Color(hex); c.r = Math.pow(c.r, 1.7) * 0.92; c.g = Math.pow(c.g, 1.7) * 0.92; c.b = Math.pow(c.b, 1.7) * 0.92; return c; };
 const PAINT = { c1: '#cc8866', c2: '#bcc5a8', c3: '#b8c6cc', parquet: 1, floor: '#d4b88c', dir: 'v' };   // Ch.1 terracotta · Ch.2 vert sauge · Ch.3 bleu brume · sol : teinte visée du parquet, sens de pose v (dans la longueur) ou h (dans la largeur)
 const PAINTC = { c1: paintCol(PAINT.c1), c2: paintCol(PAINT.c2), c3: paintCol(PAINT.c3) };
-const PAINT_ROOMS = [['c2', [0.36, 0.36, 3.06, 4.29]], ['c3', [3.13, 0.36, 5.83, 4.29]], ['c1', [0.36, 5.33, 3.06, 9.01]]];   // intérieur des chambres (u0, v0, u1, v1)
-const PAINT_SPLIT = { u: [3.095], v: [4.325, 5.295] };                                                     // limites de pièces où l'on coupe les murs en morceaux
+const PAINT_ROOMS = [['c2', [0.36, 0.36, 3.06, 4.29]], ['c3', [3.13, 0.36, 5.83, 4.29]], ['c1', [0.36, 5.33, 3.12, 9.01]]];   // intérieur des chambres (u0, v0, u1, v1)
+const PAINT_SPLIT = { u: [3.095, 3.155], v: [4.325, 5.295] };                                                     // limites de pièces où l'on coupe les murs en morceaux
 const roomPaint = (u, v) => { for (const [k, r] of PAINT_ROOMS) if (u > r[0] && u < r[2] && v > r[1] && v < r[3]) return k; return null; };
 
 /* ===== 6. Murs et ouvertures ===== */
@@ -630,29 +634,32 @@ const HEAD = 2.15;
 const OPEN = {
   S: [ { s: [1.09, 2.29], sill: .9, t: 'win' }, { s: [3.86, 5.06], sill: .9, t: 'win' },
        { s: [6.58, 8.98], sill: 0, t: 'slide' }, { s: [10.005, 11.205], sill: .9, t: 'win' } ],
-  N: [ { s: [1.09, 2.29], sill: .9, t: 'win' }, { s: [3.28, 3.88], sill: 1.2, t: 'win' }, { s: [5.74, 7.34], sill: 1.2, t: 'win' },
-       { s: [8.19, 9.09], sill: 0, t: 'door' }, { s: [10.30, 12.80], sill: GFLOOR, t: 'garage' } ]
+  N: [ { s: [1.09, 2.29], sill: .9, t: 'win' }, { s: [3.34, 3.94], sill: 1.2, t: 'win' }, { s: [5.74, 7.34], sill: 1.2, t: 'win' },
+       { s: [8.19, 9.09], sill: 0, t: 'door' } ],
+  G: [ { s: [10.30 - 10.04, 12.80 - 10.04], sill: GFLOOR, head: GFLOOR + 2.125, t: 'garage' } ]   // repère : début du mur nord du garage (u = 10,04)
 };
 const EXT = [
   { a: [0, T / 2], b: [13.39, T / 2], top: PLATE, open: OPEN.S, ext: 1 },
-  { a: [0, DEPTH - T / 2], b: [13.20, DEPTH - T / 2], top: PLATE, open: OPEN.N, ext: 1 },
+  { a: [0, DEPTH - T / 2], b: [10.04, DEPTH - T / 2], top: PLATE, open: OPEN.N, ext: 1 },
+  { a: [10.04, DEPTH - TG / 2], b: [13.20, DEPTH - TG / 2], t: TG, top: PLATE, open: OPEN.G, ext: 1 },          // façade du garage : 22 cm
   { a: [T / 2, T], b: [T / 2, DEPTH - T], top: PLATE, open: [], ext: 1 },
-  { a: [uw(T) - T / 2, T], b: [uw(DEPTH - T) - T / 2, DEPTH - T], top: PLATE_W, open: [], ext: 1 }
+  { a: [uw(T) - T / 2, T], b: [uw(3.65) - T / 2, 3.65], top: PLATE_W, open: [], ext: 1 },                          // mur sur limite, séjour : 36 cm
+  { a: [uw(3.65) - TG / 2, 3.65], b: [uw(DEPTH - TG) - TG / 2, DEPTH - TG], t: TG, top: PLATE_W, open: [], ext: 1 }   // mur sur limite, garage : 22 cm
 ];
 const D = (s0, s1, head = 2.04) => ({ s: [s0, s1], sill: 0, head, t: 'int' });
 const PART = [   // cloisons de 7 cm (voir plan du rez-de-jardin), garage en 21 cm
   { a: [3.095, T], b: [3.095, 4.36] }, { a: [5.865, T], b: [5.865, 4.36] },
   { a: [T, 4.325], b: [5.90, 4.325], open: [D(1.84, 2.57), D(2.94, 3.67)] },
-  { a: [T, 5.295], b: [5.90, 5.295], open: [D(1.84, 2.57), D(2.89, 3.62), D(4.09, 4.82)] },
-  { a: [2.165, 4.36], b: [2.165, 5.26], open: [D(0.09, 0.82)] },
-  { a: [3.095, 5.33], b: [3.095, 9.01] }, { a: [4.245, 5.33], b: [4.245, 6.30] },
+  { a: [T, 5.295], b: [5.90, 5.295], open: [D(1.90, 2.63), D(2.975, 3.705), D(4.305, 5.035)] },   // portes : chambre 1, bains (centrée sur 1,02), placard
+  { a: [2.125, 4.36], b: [2.125, 5.26], open: [D(0.09, 0.82)] },   // WC 1,73 × 0,90
+  { a: [3.155, 5.33], b: [3.155, 9.01] }, { a: [4.245, 5.33], b: [4.245, 6.30] },
   { a: [5.865, 5.295], b: [5.865, 6.30] }, { a: [4.21, 6.265], b: [5.90, 6.265] },
   { a: [4.835, 6.30], b: [4.835, 9.01] }, { a: [8.05, 7.23], b: [8.05, 9.01] },
-  { a: [9.935, 3.40], b: [9.935, 9.01], t: 0.21, open: [D(0.91, 1.74, 2.10)] },
-  { a: [9.83, 3.505], b: [uwi(3.505), 3.505], t: 0.21 },
-  { a: [2.13, 3.64], b: [2.13, 4.325] }, { a: [4.095, 3.64], b: [4.095, 4.325] }, { a: [2.13, 5.295], b: [2.13, 5.98] }   // retours des placards des chambres (plan : 65 cm de profondeur)
+  { a: [9.935, 3.44], b: [9.935, 9.01], t: 0.21, open: [D(1.06, 1.89, 2.10)] },   // porte isolante 83/2,10 à 1,06 du séjour (indice A : porte déplacée)
+  { a: [9.83, 3.545], b: [uwi(3.545), 3.545], t: 0.21 },   // séjour 3,08 de profondeur côté garage, garage 5,50
+  { a: [2.125, 3.64], b: [2.125, 4.325] }, { a: [4.095, 3.64], b: [4.095, 4.325] }, { a: [2.125, 5.295], b: [2.125, 5.98] }   // retours des placards des chambres (plan : 65 cm de profondeur)
 ];
-const shutters = [];
+const shutters = [], SHUT = { f: 0 };            // volets roulants : 0 = ouverts, 1 = fermés
 
 function buildWall(B, w, cutH) {
   const [a, b] = [w.a, w.b], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), th = w.t || (w.ext ? T : 0.07);
@@ -718,6 +725,7 @@ function addOpening(B, w, o, d, nOut, ang, th, head) {
   B.shutterHost.add(sh); shutters.push({ m: sh, head, Hh });
 }
 function setShutters(f) {
+  SHUT.f = f;
   for (const s of shutters) { s.m.visible = f > 0.01; s.m.scale.y = Math.max(f, 0.001); s.m.position.y = s.head - s.Hh * f / 2; }
   invalidate(true);
 }
@@ -734,24 +742,25 @@ function rebuildWalls(cutH) {
   const B = { wall: new Batch(M.wall, true), plain: new Batch(M.plain, true), frame: new Batch(M.frame), glass: new Batch(M.glass), sill: new Batch(M.sillStone),
               line: new Batch(M.garageLine), metal: new Batch(M.metal), shutterHost: wallsG };
   for (const w of EXT) buildWall(B, w, cutH);
-  for (const w of PART) buildWall(B, Object.assign({ top: 2.5 }, w), cutH);
+  for (const w of PART) buildWall(B, Object.assign({ top: CEIL }, w), cutH);
   for (const k of ['wall', 'plain', 'frame', 'glass', 'sill', 'line', 'metal']) if (B[k].P.length) { const m = B[k].mesh(); if (k === 'glass') m.castShadow = false; wallsG.add(m); }
+  setShutters(SHUT.f);                    // les volets recréés reprennent le réglage (ils naissaient fermés)
   invalidate(true);
 }
 
 const bedFloors = [];
 function setBedFloor(on) { PAINT.parquet = on ? 1 : 0; for (const m of bedFloors) m.material = on ? M.parquet : M.screed; invalidate(true); }
 function buildFloors() {
-  const inner = [[T, T], [uwi(T), T], [uwi(3.40), 3.40], [9.83, 3.40], [9.83, 9.01], [T, 9.01]];
+  const inner = [[T, T], [uwi(T), T], [uwi(3.44), 3.44], [9.83, 3.44], [9.83, 9.01], [T, 9.01]];
   floorsG.add(polyFloor(inner, M.wood, 0.000));
-  floorsG.add(polyFloor([[T, 4.36], [2.13, 4.36], [2.13, 5.26], [T, 5.26]], M.tile60, 0.003));   // WC
+  floorsG.add(polyFloor([[T, 4.36], [2.09, 4.36], [2.09, 5.26], [T, 5.26]], M.tile60, 0.003));   // WC
   bedFloors.length = 0;
-  for (const r of [[T, T, 3.06, 4.29], [3.13, T, 5.83, 4.29], [T, 5.33, 3.06, 9.01]]) {                // chambres : parquet flottant (ou chape nue)
+  for (const r of [[T, T, 3.06, 4.29], [3.13, T, 5.83, 4.29], [T, 5.33, 3.12, 9.01]]) {                // chambres : parquet flottant (ou chape nue)
     const m = polyFloor([[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], PAINT.parquet ? M.parquet : M.screed, 0.003); bedFloors.push(m); floorsG.add(m);
   }
-  floorsG.add(polyFloor([[3.13, 5.33], [4.21, 5.33], [4.21, 6.30], [4.80, 6.30], [4.80, 9.01], [3.13, 9.01]], M.tile60, 0.003));
+  floorsG.add(polyFloor([[3.19, 5.33], [4.21, 5.33], [4.21, 6.30], [4.80, 6.30], [4.80, 9.01], [3.19, 9.01]], M.tile60, 0.003));   // bains : 1,02 × 0,97 + 1,61 × 2,71 = 5,35 m²
   floorsG.add(polyFloor([[5.90, 5.26], [8.05, 5.26], [8.05, 9.01], [4.87, 9.01], [4.87, 6.30], [5.90, 6.30]], M.tile60, 0.003));
-  const gar = [[10.04, 3.61], [uwi(3.61), 3.61], [uwi(9.01), 9.01], [10.04, 9.01]];
+  const gar = [[10.04, 3.65], [uw(3.65) - TG, 3.65], [uw(DEPTH - TG) - TG, DEPTH - TG], [10.04, DEPTH - TG]];
   floorsG.add(slab(gar, M.concrete, GFLOOR, 0.3));
   const ter = [[6.20, 0], [uw(0), 0], [uw(-3.6), -3.6], [6.20, -3.6]];   // terrasse 7,26 × 3,60
   floorsG.add(slab(ter, M.concrete, GFLOOR, 0.14));
@@ -772,7 +781,7 @@ function buildLabels() {
 
 /* Toiture : 4 pans à 30 %, débords de 40 cm, sans débord côté ouest (mur sur limite, caniveau nantais) */
 function buildRoof() {
-  const E = 2.96, W = 3.08, k = 0.3, o = 0.4, vN = DEPTH + o, vS = -o, vm = (vN + vS) / 2;
+  const E = 2.88, W = 3.00, k = 0.3, o = 0.4, vN = DEPTH + o, vS = -o, vm = (vN + vS) / 2;
   const yR = E + k * (vN - vS) / 2;
   const uE = -o + (yR - E) / k, uWr = uw(vm) - (yR - W) / k;
   const pans = [
@@ -793,7 +802,7 @@ function buildRoof() {
   const Br = new Batch(M.ridge), Bp = new Batch(M.pvc), Bg = new Batch(M.gutter);
   const beam = (bt, p0, p1, w, h) => { const q = matBeam(p0, p1); bt.add(new THREE.BoxGeometry(q.L, h, w), q.m); };
   const rE = [uE, yR + 0.02, vm], rW = [uWr, yR + 0.02, vm];
-  beam(Br, rE, rW, 0.14, 0.07);
+  beam(Br, [rE[0], rE[1] + 0.025, rE[2]], [rW[0], rW[1] + 0.025, rW[2]], 0.16, 0.12);   // faîtières : haut à +4,51 (coupes ; 4,96 m au-dessus du TN le plus bas, 207,31)
   for (const h of [[[-o, E, vS], rE], [[-o, E, vN], rE], [[uw(0), W, 0], rW], [[uw(DEPTH), W, DEPTH], rW]]) beam(Br, h[0], h[1], 0.12, 0.05);
   // sous-face en caisson PVC et rives blanches
   const quad = (pts, y) => {
@@ -807,7 +816,7 @@ function buildRoof() {
     bt.add(new THREE.BoxGeometry(Math.hypot(dx, dz), h, dep), matY((p0[0] + p1[0]) / 2, y, (p0[1] + p1[1]) / 2, -Math.atan2(dz, dx)));
   };
   const lines = [[[-o, vS], [uw(vS), vS]], [[-o, vS], [-o, vN]], [[-o, vN], [uw(vN), vN]]];
-  for (const l of lines) { edge(Bp, l[0], l[1], E - 0.08, 0.17, 0.03); edge(Bg, l[0], l[1], E - 0.12, 0.08, 0.10); }
+  for (const l of lines) { edge(Bp, l[0], l[1], (E + PLATE) / 2, E - PLATE, 0.03); edge(Bg, l[0], l[1], E - 0.06, 0.09, 0.10); }   // rive jusqu'à la sous-face (à l'arase), gouttière
   for (const c of [[-0.07, 0.08], [-0.07, DEPTH - 0.08]]) Bg.add(new THREE.BoxGeometry(0.07, PLATE - GROUND, 0.07), matY(c[0], (PLATE + GROUND) / 2, c[1], 0));
   for (const b of [Br, Bp, Bg]) roofG.add(b.mesh());
 }
@@ -1292,7 +1301,7 @@ function clearFurn() { for (const g of furnObj.values()) { furnG.remove(g); disp
 
 /* --- aménagement d'après le plan 2D du séjour (positions mesurées sur le plan fourni, échelle 205 px/m ; u = vers la droite du plan, v = vers le bas) --- */
 const rad = d => d * Math.PI / 180, face = phi => Math.PI / 2 - rad(phi);
-const LAYOUT_REV = 3;
+const LAYOUT_REV = 4;
 function furnDefaults() {
   clearFurn();
   const A = (t, x, z, r, o = {}) => addFurn(t, Object.assign({ x, z, r }, o));
@@ -1301,8 +1310,8 @@ function furnDefaults() {
   A('coffee', 11.08, 2.06, 0);                                                                      // table basse ronde Ø 1,05
   A('armchair', 9.91, 0.93, face(34), { c1: '#b5583a', w: 0.78, d: 0.74 });                         // fauteuil « rouge » du plan, en terracotta
   A('armchair', 9.86, 2.74, face(-22), { w: 0.74, d: 0.70 });                                       // fauteuil « vert » : vert olive (photo)
-  A('cabinet', 11.24, 3.235, Math.PI, { w: 1.21, d: 0.33, h: 0.50 });                               // meuble TV contre le mur du local technique
-  A('tv', 11.24, 3.25, Math.PI, { y: 0.50 });
+  A('cabinet', 11.24, 3.275, Math.PI, { w: 1.21, d: 0.33, h: 0.50 });                               // meuble TV contre le mur du local technique
+  A('tv', 11.24, 3.29, Math.PI, { y: 0.50 });
   A('lamp', 12.59, 3.13, -2.55);                                                                    // lampadaire arqué : pied dans le coin, abat-jour au-dessus du canapé
   A('table', 7.715, 2.24, 0);
   for (const z of [1.65, 2.24, 2.83]) { A('chair', 7.315, z, Math.PI / 2); A('chair', 8.115, z, -Math.PI / 2); }
@@ -1313,6 +1322,7 @@ function furnDefaults() {
   A('bench', 9.64, 8.00, -Math.PI / 2, { w: 1.56, d: 0.40 });
   A('stool', 6.47, 5.38, 0); A('stool', 7.10, 5.38, 0);                                             // tabourets sous le plan du bar
   if (typeof bedroomsDefaults === 'function') bedroomsDefaults(A);                                  // chambres (js2e)
+  bathroomDefaults(A);                                                                              // salle de bains (6f)
 }
 /* ===== 6e. Chambres : lits, chevets, commode, bureau, canapé convertible, façades de placard, rideaux, décoration =====
    Mêmes conventions que 6d : origine au sol au centre de l'emprise, dos = −z local, face avant = +z local.
@@ -1547,20 +1557,81 @@ function bedroomsDefaults(A) {
   A('art', 5.815, 2.20, -H, { w: 0.50, h: 0.70, y: 1.18, c1: '#c8923c', c3: '#b5583a' });
   A('curtain', 4.46, 0.43, 0, { w: 1.90, h: 2.30, c1: '#d9dcc8' });
   A('plant', 3.42, 0.68, 0, { w: 0.34, h: 1.20 });
-  /* Chambre 1 : 2,70 × 3,68 m, niche 1,735 × 0,65 au sud, fenêtre au nord, porte au sud-est */
+  /* Chambre 1 : 2,76 × 3,68 m, niche 1,735 × 0,65 au sud, fenêtre au nord, porte au sud-est */
   A('placard', 1.2275, 5.94, 0, { w: 1.735 });
   A('rug', 1.45, 7.45, 0, { w: 1.60, d: 2.10, c1: '#cdc5b4' });
   A('sofabed', 0.82, 7.475, H, { w: 1.85 });
   A('art', 0.375, 7.475, H, { w: 1.20, h: 0.80, y: 1.25, c1: '#c8923c', c3: '#b5583a' });
   A('plant', 0.62, 8.72, 0, { w: 0.36, h: 1.30 });
-  A('shelf', 2.865, 6.87, -H, { w: 1.44 });
-  A('plant', 2.86, 6.55, 0, { y: 0.77, w: 0.22, h: 0.55 });
-  A('desk', 2.735, 8.30, -H);
-  A('monitor', 2.80, 8.30, -H, { y: 0.74 });
-  A('dlamp', 2.88, 8.82, -H, { y: 0.74 });
-  A('deskchair', 2.10, 8.25, H - 0.15);
-  A('art', 3.045, 8.30, -H, { w: 0.90, h: 0.60, y: 1.35, c1: '#6a7048', c3: '#c8923c' });
+  A('shelf', 2.925, 6.87, -H, { w: 1.44 });
+  A('plant', 2.92, 6.55, 0, { y: 0.77, w: 0.22, h: 0.55 });
+  A('desk', 2.795, 8.30, -H);
+  A('monitor', 2.86, 8.30, -H, { y: 0.74 });
+  A('dlamp', 2.94, 8.82, -H, { y: 0.74 });
+  A('deskchair', 2.16, 8.25, H - 0.15);
+  A('art', 3.105, 8.30, -H, { w: 0.90, h: 0.60, y: 1.35, c1: '#6a7048', c3: '#c8923c' });
   A('curtain', 1.69, 8.94, Math.PI, { w: 1.90, h: 2.25, c1: '#d9cfbc', ex: { drop: 1.30 } });
+}
+/* ===== 6f. Salle de bains (plan d'exécution) : receveur encastré 160 × 90 contre le mur nord, meuble vasque « à charge client »
+   dans la niche de 59 cm (cloison de la cuisine), sèche-serviettes électrique sur la cloison de la chambre 1.
+   Conventions de 6d : origine au sol au centre de l'emprise, dos = −z local (contre le mur), face avant = +z local. */
+TEX.faience = mkTex(256, 256, (g, w, h) => {                       // faïence 30 × 60 posée verticalement, joints clairs (texture de 0,60 × 0,60 m)
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(0,0,0,.035)'; for (let i = 0; i < 900; i++) g.fillRect(br() * w, br() * h, 2, 2);
+  g.fillStyle = '#cfcac0'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); g.fillRect(w / 2, 0, 2, h);
+});
+const tilePanel = (w, h, d) => { const g = new THREE.BoxGeometry(w, h, d); uvScale(g, w, h, d, 1 / 0.6); g.translate(0, h / 2, 0); return g; };
+Object.assign(FDEF, {
+  shower:    { name: 'Douche, receveur 160 × 90', w: 1.60, d: 0.90, h: 2.00, c1: '#f2f1ed', c2: '#2b2b2d', c3: '#e9e6df', l1: 'Receveur', l2: 'Robinetterie et profilés', l3: 'Faïence',
+               ex: { glass: 1.0, wx0: 0.055, wx1: 0.655, wy: 1.20 } },   // paroi fixe de 1,00 m côté robinetterie ; fenêtre de 60 (allège 1,20) laissée libre dans la faïence
+  vanity:    { name: 'Meuble vasque et miroir', w: 0.80, d: 0.50, h: 0.86, c1: '#c9a36e', c2: '#f3f2ee', c3: '#2b2b2d', l1: 'Meuble', l2: 'Plan vasque', l3: 'Robinet et applique' },
+  towelrail: { name: 'Sèche-serviettes', w: 0.50, d: 0.10, h: 1.20, c1: '#f2f2ef', c2: '#b5583a', l1: 'Radiateur', l2: 'Serviette', y0: 0.30 }
+});
+FDEF.shower.build = function (P, p) {
+  const w = p.w, d = p.d, H = p.h, tray = Mplain(p.c1, 0.25), met = Mplain(p.c2, 0.3, 0.6), tile = kStd({ color: fcol(p.c3), map: TEX.faience, roughness: 0.3 });
+  const glass = kStd({ color: '#dcecee', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false });
+  P(tray, rbox(w, 0.025, d, 0.012, 0.006), 0, 0, 0);                                                     // receveur extra-plat encastré : 2,5 cm visibles
+  P(met, rbox(0.70, 0.004, 0.06, 0.002, 0.001), -w / 2 + 0.50, 0.025, 0);                                 // caniveau côté robinetterie
+  const t = 0.008, x0 = Math.max(-w / 2, Math.min(w / 2, p.wx0)), x1 = Math.max(x0, Math.min(w / 2, p.wx1)), wy = Math.min(H, p.wy);   // faïence du fond, découpée autour de la fenêtre
+  if (x0 + w / 2 > 0.01) P(tile, tilePanel(x0 + w / 2, H, t), (-w / 2 + x0) / 2, 0, -d / 2 + t / 2);
+  if (x1 - x0 > 0.01) P(tile, tilePanel(x1 - x0, wy, t), (x0 + x1) / 2, 0, -d / 2 + t / 2);
+  if (w / 2 - x1 > 0.01) P(tile, tilePanel(w / 2 - x1, H, t), (x1 + w / 2) / 2, 0, -d / 2 + t / 2);
+  for (const s of [-1, 1]) P(tile, tilePanel(t, H, d), s * (w / 2 - t / 2), 0, 0);                     // retours sur les deux cloisons
+  const gw = Math.min(p.glass || 1, w - 0.3), zg = d / 2 - 0.05;                                         // paroi fixe et barre de stabilisation
+  P(glass, rbox(gw, H - 0.05, 0.008, 0, 0), -w / 2 + gw / 2, 0.03, zg);
+  P(met, rbox(0.02, H - 0.05, 0.02, 0.003, 0.002), -w / 2 + 0.02, 0.03, zg);
+  P(met, rbox(0.016, 0.016, d - 0.06, 0.004, 0.002), -w / 2 + gw - 0.02, H - 0.10, -0.01);
+  P(met, rbox(0.06, 0.08, 0.26, 0.01, 0.005), -w / 2 + 0.04, 1.02, 0);                                   // mitigeur thermostatique sur la cloison
+  P(met, rbox(0.024, 0.86, 0.024, 0.006, 0.003), -w / 2 + 0.05, 1.10, 0);                                // colonne de douche
+  P(met, rbox(0.30, 0.02, 0.02, 0.005, 0.002), -w / 2 + 0.19, 1.95, 0);
+  P(met, cyl(0.13, 0.13, 0.012, 28), -w / 2 + 0.32, 1.93, 0);                                            // pomme de tête Ø 26
+};
+FDEF.vanity.build = function (P, p) {
+  const w = p.w, d = p.d, h = p.h, bd = Mwood(p.c1, 0.5), top = Mplain(p.c2, 0.18), met = Mplain(p.c3, 0.3, 0.6);
+  const gl = kStd({ color: '#d3dede', roughness: 0.06, metalness: 0, emissive: '#d3dede', emissiveIntensity: 0.4 });
+  const y0 = 0.30, hc = h - 0.04 - y0;                                                                    // meuble suspendu à 30 cm du sol
+  P(bd, rbox(w - 0.01, hc, d - 0.03, 0.012, 0.008), 0, y0, -0.015);
+  for (let i = 0; i < 2; i++) P(bd, rbox(w - 0.02, hc / 2 - 0.008, 0.016, 0.006, 0.004), 0, y0 + 0.004 + i * hc / 2, d / 2 - 0.022);   // deux tiroirs
+  P(met, rbox(w * 0.5, 0.012, 0.012, 0.004, 0.002), 0, y0 + hc - 0.04, d / 2 - 0.008);
+  P(top, rbox(w, 0.04, d, 0.02, 0.008), 0, h - 0.04, 0);                                                  // plan vasque
+  P(kStd({ color: fcol('#d9d6cf'), roughness: 0.2 }), rbox(w * 0.6, 0.003, d * 0.55, 0.12, 0.001), 0, h, 0.03);   // cuve
+  P(met, cyl(0.016, 0.014, 0.17, 16), 0, h, -d / 2 + 0.07); P(met, rbox(0.025, 0.02, 0.12, 0.006, 0.003), 0, h + 0.15, -d / 2 + 0.12);
+  P(gl, rbox(w, 0.70, 0.02, 0, 0), 0, 1.05, -d / 2 + 0.012);                                              // miroir
+  P(met, rbox(w * 0.6, 0.035, 0.05, 0.008, 0.004), 0, 1.80, -d / 2 + 0.03);                               // applique
+  P(kStd({ color: '#fff6e0', emissive: '#fff1cf', emissiveIntensity: 0.6 }), rbox(w * 0.58, 0.008, 0.04, 0.002, 0.001), 0, 1.797, -d / 2 + 0.03);
+};
+FDEF.towelrail.build = function (P, p) {
+  const w = p.w, h = p.h, ra = Mplain(p.c1, 0.35, 0.1), tw = Mlin(p.c2);
+  for (const s of [-1, 1]) P(ra, rbox(0.03, h, 0.03, 0.008, 0.004), s * (w / 2 - 0.015), 0, 0);
+  for (let k = 0; k < 22; k++) { if (k === 7 || k === 15) continue; P(ra, rbox(w - 0.03, 0.016, 0.018, 0.005, 0.002), 0, 0.03 + k * (h - 0.06) / 21, 0); }
+  P(tw, rbox(w * 0.78, 0.46, 0.03, 0.01, 0.005), 0, h * 0.48, 0.03);                                     // serviette pliée sur les barreaux
+};
+function bathroomDefaults(A) {
+  const H = Math.PI / 2;
+  A('shower', 3.995, 8.56, Math.PI, { w: 1.60, d: 0.90 });          // receveur 160 × 90 entre les deux cloisons, robinetterie sur la cloison de la cuisine (u = 4,80)
+  A('vanity', 4.55, 7.22, -H);                                        // meuble vasque dans la niche de 59 cm (plan : « à charge client »)
+  A('towelrail', 3.24, 7.01, H);                                      // sèche-serviettes électrique sur la cloison de la chambre 1
+  A('rug', 3.52, 7.80, 0, { w: 0.55, d: 0.42, h: 0.012, c1: '#e6dfd2' });   // tapis de bain devant l'entrée de la douche
 }
 /* ===== 7. Scène, terrain et abords (repère monde : X est, Y haut, Z sud ; la rue est au nord, Z < 0) ===== */
 const stage = $('#stage');
@@ -1852,6 +1923,7 @@ const CLOS = { street: new THREE.Group(), east: new THREE.Group() };
 scene.add(CLOS.street, CLOS.east);
 { // sur rue : muret de 60 cm enduit comme la maison + grillage de 1 m, de l'accès au lot jusqu'à la limite est (interrompu au droit des coffrets) ; haie plantée derrière
   const B = nbBuilder(CLOS.street), wallM = nbRender(PAL.render[0].c), wz0 = 0.02, wz1 = 0.22, wzc = (wz0 + wz1) / 2, yTop = GROUND + 0.60;
+  wallM.emissive.set(PAL.render[0].c).multiplyScalar(RENDER_EK);          // même enduit que la façade
   for (const s of [[4.03, 5.62], [6.63, 16.78]]) {
     B.box(wallM, s[0], s[1], GROUND, yTop, wz0, wz1);
     meshFence(CLOS.street, s[0] + 0.03, wzc, s[1] - 0.03, wzc, yTop, 1.0);
@@ -1940,7 +2012,7 @@ const fitK = () => Math.max(1, 1.05 / Math.pow(camera.aspect || 1, 0.95));   // 
 const viewPos = v => { const t = new THREE.Vector3(...v.t); return new THREE.Vector3(...v.p).sub(t).multiplyScalar(Math.min(fitK(), v.maxK || 9)).add(t); };
 function goView(name) {
   const v = VIEWS[name]; if (!v) return;
-  userMoved = true;
+  userMoved = true; ZOOM.to = null;
   NB.hide = name === 'est' ? 'L' : name === 'ouest' ? 'R' : ''; refreshNeighbors();   // le voisin situé entre la caméra et la maison est masqué
   tween = { t0: performance.now(), dur: 900, p0: camera.position.clone(), t0v: controls.target.clone(), p1: viewPos(v), t1: new THREE.Vector3(...v.t) };
   document.querySelectorAll('#views .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === name && name !== 'libre')));
@@ -1983,13 +2055,14 @@ $('#cut').addEventListener('input', e => {
   cutH = parseFloat(e.target.value); kClip.constant = cutH;
   $('#cutOut').textContent = cutH >= 3.15 ? 'complète' : cutH.toFixed(2).replace('.', ',') + ' m';
   refreshVisibility();
-  if (!rebuildPending) { rebuildPending = true; requestAnimationFrame(() => { rebuildPending = false; rebuildWalls(cutH); setShutters(shutterF); }); }
+  if (!rebuildPending) { rebuildPending = true; requestAnimationFrame(() => { rebuildPending = false; rebuildWalls(cutH); }); }
 });
-let shutterF = 0;
-$('#shutters').addEventListener('input', e => {
-  shutterF = parseFloat(e.target.value) / 100; setShutters(shutterF);
-  $('#shOut').textContent = shutterF < 0.01 ? 'ouverts' : shutterF > 0.99 ? 'fermés' : Math.round(shutterF * 100) + ' %';
-});
+function syncShutters() {                // le navigateur peut restaurer la position du curseur au rechargement : on part toujours de sa valeur réelle
+  const f = parseFloat($('#shutters').value) / 100; setShutters(f);
+  $('#shOut').textContent = f < 0.01 ? 'ouverts' : f > 0.99 ? 'fermés' : Math.round(f * 100) + ' %';
+}
+$('#shutters').addEventListener('input', syncShutters);
+syncShutters();
 document.querySelectorAll('#doorList .btn').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('#doorList .btn').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   $('#doorColor').value = b.dataset.door; setDoorColor(b.dataset.door);
@@ -2096,6 +2169,18 @@ window.addEventListener('error', ev => {     // « Script error. » sans détail
 });
 document.addEventListener('visibilitychange', () => invalidate());
 
+/* Zoom à la molette lissé : OrbitControls applique un facteur fixe à chaque évènement « wheel » ; Chrome en envoie des rafales irrégulières
+   (molette « fluide », pavé tactile), d'où un zoom saccadé. On intercepte la molette avant OrbitControls (phase de capture sur le conteneur),
+   on cumule une distance cible proportionnelle au défilement réel, puis on l'atteint en douceur image par image. Le pincement tactile reste géré par OrbitControls. */
+const ZOOM = { to: null, t: 0 };
+stage.addEventListener('wheel', e => {
+  if (!controls.enabled || !controls.enableZoom) return;
+  e.preventDefault(); e.stopPropagation();
+  const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;   // lignes ou pages → pixels
+  const cur = ZOOM.to !== null ? ZOOM.to : camera.position.distanceTo(controls.target);
+  ZOOM.to = THREE.MathUtils.clamp(cur * Math.exp(THREE.MathUtils.clamp(px, -240, 240) * 0.0011), controls.minDistance, controls.maxDistance);
+  tween = null; userMoved = true; invalidate();
+}, { capture: true, passive: false });
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 let lastRender = 0;
 function frame(ts) {
@@ -2108,6 +2193,13 @@ function frame(ts) {
     if (playing) {
       const dt = (ts - last) / 1000; last = ts; let h = parseFloat(timeEl.value) + dt * 1.6;
       if (h > 22) h = 5; timeEl.value = h; refreshSun();
+    }
+    if (ZOOM.to !== null) {                   // approche exponentielle de la distance cible, indépendante de la cadence d'affichage
+      const dt = ZOOM.t ? Math.min(0.05, (ts - ZOOM.t) / 1000) : 0.016; ZOOM.t = ts;
+      const off = camera.position.clone().sub(controls.target), dd = off.length(), nd = dd + (ZOOM.to - dd) * (1 - Math.exp(-dt * 12));
+      camera.position.copy(controls.target).add(off.multiplyScalar(nd / dd));
+      if (Math.abs(nd - ZOOM.to) < 0.002 * ZOOM.to) { ZOOM.to = null; ZOOM.t = 0; }
+      needsRender = true;
     }
     const moved = controls.update();          // vrai seulement si la caméra bouge (amortissement compris)
     if (ts - lastRender > 1200) needsRender = true;   // filet de sécurité : un rendu par seconde au repos
@@ -2205,11 +2297,19 @@ function saveNow() {
 }
 function persist() { FE.dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
 
+function migrateRev4() {             // cotes corrigées (cloison de la chambre 1, cloison du garage) et salle de bains meublée
+  const moves = [['cabinet', 11.24, 3.235, 0, 0.04], ['tv', 11.24, 3.25, 0, 0.04], ['shelf', 2.865, 6.87, 0.06, 0], ['plant', 2.86, 6.55, 0.06, 0], ['desk', 2.735, 8.30, 0.06, 0],
+                 ['monitor', 2.80, 8.30, 0.06, 0], ['dlamp', 2.88, 8.82, 0.06, 0], ['deskchair', 2.10, 8.25, 0.06, 0], ['art', 3.045, 8.30, 0.06, 0]];
+  for (const it of FURN.items) for (const m of moves)                 // seuls les meubles restés à leur place d'origine sont décalés
+    if (it.t === m[0] && Math.abs(it.x - m[1]) < 0.002 && Math.abs(it.z - m[2]) < 0.002) { it.x += m[3]; it.z += m[4]; placeFurn(it); }
+  if (!FURN.items.some(i => i.t === 'shower' || i.t === 'vanity' || i.t === 'towelrail')) bathroomDefaults((t, x, z, r, o = {}) => addFurn(t, Object.assign({ x, z, r }, o)));
+}
 function initFurniture() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(FKEY) || 'null'); } catch (e) { saved = null; }
   if (saved && saved.v === 1 && saved.dirty && Array.isArray(saved.items) && saved.items.length) {
     FE.dirty = true; applyItems(saved.items);
+    if ((saved.rev || 0) < 4) { migrateRev4(); saveNow(); }
     if ((saved.rev || 0) < 3 && typeof bedroomsDefaults === 'function') { bedroomsDefaults((t, x, z, r, o = {}) => addFurn(t, Object.assign({ x, z, r }, o))); saveNow(); }   // agencement enregistré avant l'arrivée des chambres : on les ajoute
   }
   else furnDefaults();
@@ -2282,7 +2382,8 @@ for (const [k, key] of [['W', 'w'], ['D', 'd'], ['H', 'h']]) $('#fs' + k).addEve
 });
 const cat = $('#furnCat');
 for (const [title, list] of [['Séjour et entrée', ['sofaL', 'sofa', 'armchair', 'chair', 'table', 'coffee', 'cabinet', 'tv', 'rug', 'lamp', 'plant', 'stool', 'bench', 'piano', 'pstool']],
-    ['Chambres et bureau', ['bed160', 'bed140', 'nightstand', 'dresser', 'placard', 'sofabed', 'desk', 'deskchair', 'monitor', 'dlamp', 'shelf', 'mirror', 'art', 'tlamp', 'curtain']]]) {
+    ['Chambres et bureau', ['bed160', 'bed140', 'nightstand', 'dresser', 'placard', 'sofabed', 'desk', 'deskchair', 'monitor', 'dlamp', 'shelf', 'mirror', 'art', 'tlamp', 'curtain']],
+    ['Salle de bains', ['shower', 'vanity', 'towelrail']]]) {
   const h = document.createElement('div'); h.className = 'fcat-h'; h.textContent = title; cat.appendChild(h);
   for (const t of list) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '+ ' + FDEF[t].name; b.addEventListener('click', () => addAtView(t)); cat.appendChild(b);
