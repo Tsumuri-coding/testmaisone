@@ -247,6 +247,8 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
       <input type="range" id="shutters" min="0" max="100" step="1" value="0">
       <label class="chk"><input type="checkbox" id="limitsToggle" checked>Limites du lot et cotes</label>
       <label class="chk"><input type="checkbox" id="nbToggle" checked>Maisons voisines</label>
+      <label class="chk"><input type="checkbox" id="fenceStreetToggle" checked>Muret, grillage et haie sur rue</label>
+      <label class="chk"><input type="checkbox" id="fenceEastToggle" checked>Grillage et haie côté est</label>
       <p class="note">Voisins : volumes à l’échelle estimés d’après des photos de la rue (précision de l’ordre du demi-mètre). Les vues Est et Ouest masquent le voisin placé devant la caméra.</p>
     </details>
     <details open data-sec="furn">
@@ -1766,7 +1768,7 @@ function nbGround(grp, pts, mat, y) {                                    // surf
   for (const x of [-7.0, -9.8, -12.3]) B.box(W, x - 0.14, x + 0.14, GROUND, pyL - 0.1, pz0 + 0.12, pz0 + 0.4);
   // clôture sur rue : retour depuis la façade puis le long de la rue (muret 0,65 m + panneaux, hauteur 1,75 m), coffret, boîte aux lettres
   B.fence(-4.5, F - 0.1, -4.5, 0.25, 0.65, 1.75); B.fence(-4.5, 0.25, -16.7, 0.25, 0.65, 1.75);
-  B.box(NM.meter, -8.2, -7.1, GROUND, GROUND + 1.45, 0.05, 0.45);
+  B.box(NM.meter, -6.4, -5.4, GROUND, GROUND + 1.45, 0.05, 0.45);   // coffrets ENEDIS / GRDF (plan de masse)
   B.box(NM.panel, -4.25, -4.2, GROUND, GROUND + 1.0, 0.55, 0.6); B.box(NM.panel, -4.5, -4.0, GROUND + 1.0, GROUND + 1.38, 0.4, 0.75);
   // clôture sur la limite, derrière le garage jusqu'à la haie (muret 0,55 m + panneaux noirs, 1,60 m)
   B.fence(-0.12, gz1 + 0.05, -0.12, 23.2, 0.55, 1.6);
@@ -1775,8 +1777,10 @@ function nbGround(grp, pts, mat, y) {                                    // surf
 
 /* --- Voisin de gauche (est), supposé terminé : volume à étage à 3 m de la limite, aile de plain-pied côté est --- */
 (function buildLeftNeighbor() {
-  const B = nbBuilder(NB.L), W = NM.wallL, F = 4.0;                      // F : recul estimé de la façade sur rue (photo)
+  const B = nbBuilder(NB.L), W = NM.wallL, F = 5.0;                      // F : recul minimal de la zone d'implantation du lot 18 (plan de masse)
   nbGround(NB.L, [[0, 0], [16.82, 0], [16.82, 23.8], [0, 23.8]], M.grass, GROUND - 0.004);
+  nbGround(NB.L, [[12.66, 0], [16.79, 0], [16.79, F], [12.66, F]], M.gravel, GROUND + 0.008);   // stationnement non clos côté est (plan de masse)
+  B.box(NM.meter, 10.4, 11.2, GROUND, GROUND + 1.3, 0.02, 0.34);                                   // coffrets sur rue
   // volume à étage : 7,00 × 8,60 m, murs arasés à 6,00 m, toit 4 pans à 32 % (hypothèse : la charpente est en cours de pose sur la photo)
   const hx0 = 3.0, hx1 = 10.0, hz0 = F, hz1 = F + 8.6, hyW = 6.0;
   B.box(W, hx0, hx1, GROUND, hyW, hz0, hz1);
@@ -1788,11 +1792,11 @@ function nbGround(grp, pts, mat, y) {                                    // surf
   B.open('W', hx0, hz0 + 5.0, hz0 + 6.2, 4.0, 5.0);
   for (const s of [[3.8, 5.0], [7.8, 9.0]]) B.open('S', hz1, s[0], s[1], 4.0, 5.0);
   B.open('S', hz1, 4.0, 6.4, 0, 2.15); B.open('S', hz1, 7.6, 9.0, 1.0, 2.15);
-  // aile de plain-pied : 6,40 × 6,50 m, murs arasés à 3,00 m, toit 4 pans à 32 %
+  // aile de plain-pied : 6,40 × 6,50 m (débord de toit jusqu'à la limite est), murs arasés à 3,00 m, toit 4 pans à 32 %
   const wx0 = hx1, wx1 = 16.4, wz0 = F, wz1 = F + 6.5, wyW = 3.0;
   B.box(W, wx0, wx1, GROUND, wyW, wz0, wz1);
   B.hip(NM.roofL, wx0, wx1, wz0, wz1, wyW, 0.32, 0.4);
-  B.open('N', wz0, 10.8, 12.4, 0, 2.15); B.open('N', wz0, 13.4, 15.8, GROUND + 0.04, 2.0, 'garage');
+  B.open('N', wz0, 10.8, 12.4, 0, 2.15); B.open('N', wz0, 13.55, 15.95, GROUND + 0.04, 2.0, 'garage');
   B.open('S', wz1, 11.5, 14.0, 0, 2.15);
   B.done();
 })();
@@ -1801,6 +1805,64 @@ function nbGround(grp, pts, mat, y) {                                    // surf
 function refreshNeighbors() {
   const on = $('#nbToggle').checked;
   NB.R.visible = on && NB.hide !== 'R'; NB.L.visible = on && NB.hide !== 'L'; invalidate(true);
+}
+
+/* ===== 7c. Haie de fond continue chez les voisins, clôtures et haies du projet, coffrets et regards (plan de masse) ===== */
+function hedgeRow(bt, x0, z0, x1, z1, step, sy, sz, seed = 0) {           // rangée de boules de feuillage entre deux points (haie taillée)
+  const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / step)), ry = -Math.atan2(z1 - z0, x1 - x0);
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, k = i + seed;
+    bt.add(new THREE.IcosahedronGeometry(0.5, 1), new THREE.Matrix4().compose(
+      new THREE.Vector3(x0 + (x1 - x0) * t, GROUND + 0.5 * sy + 0.02 * Math.sin(k * 1.7), z0 + (z1 - z0) * t), q,
+      new THREE.Vector3(1, sy + 0.08 * Math.sin(k), sz + 0.06 * Math.sin(k * 2.3))));
+  }
+}
+{ // la haie existante (au sud du lot) se poursuit derrière les lots 20 (ouest) et 18 (est), même implantation et même taille
+  const hb = new Batch(M.leaf);
+  hedgeRow(hb, -17.3, 23.3, -1.06, 23.3, 0.61, 1.15, 1, 3);
+  hedgeRow(hb, 16.66, 23.3, 33.1, 23.3, 0.61, 1.15, 1, 7);
+  scene.add(hb.mesh());
+}
+// coffrets EDF / télécom sur rue et regards EP, EU, télécom (positions relevées sur le plan de masse du lot)
+{
+  const B = nbBuilder(scene);
+  B.box(NM.meter, 5.65, 6.15, GROUND, GROUND + 1.30, 0.02, 0.34); B.box(NM.meter, 6.15, 6.60, GROUND, GROUND + 0.95, 0.02, 0.34);
+  for (const r of [[5.3, 0.65, 0.35], [7.2, 1.1, 0.42], [7.9, 1.1, 0.42]]) B.box(M.dark, r[0] - r[2] / 2, r[0] + r[2] / 2, GROUND, GROUND + 0.015, r[1] - r[2] / 2, r[1] + r[2] / 2);
+  B.done();
+}
+// grillage rigide : panneau à mailles (texture transparente, 1 m de côté) sur poteaux
+const MESH_TEX = mkTex(128, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff';
+  for (let x = 0; x < w; x += 12.8) g.fillRect(Math.round(x), 0, 2, h);          // fils verticaux tous les 10 cm
+  for (let y = 0; y < h; y += 25.6) g.fillRect(0, Math.round(y), w, 2);          // fils horizontaux tous les 20 cm
+});
+const M_MESH = std({ color: '#3b4046', map: MESH_TEX, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.3 });
+const M_POST = std({ color: '#3b4046', roughness: 0.5, metalness: 0.3 });
+function meshFence(grp, xa, za, xb, zb, y0, H, postStep = 2.5) {
+  const L = Math.hypot(xb - xa, zb - za), g = new THREE.PlaneGeometry(L, H), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L, uv.getY(i) * H);
+  const m = new THREE.Mesh(g, M_MESH); m.position.set((xa + xb) / 2, y0 + H / 2, (za + zb) / 2); m.rotation.y = -Math.atan2(zb - za, xb - xa);
+  m.receiveShadow = true; m.renderOrder = 2; grp.add(m);
+  const pb = new Batch(M_POST), n = Math.max(1, Math.round(L / postStep));
+  for (let i = 0; i <= n; i++) { const t = i / n; pb.add(new THREE.BoxGeometry(0.06, H + 0.03, 0.06), matY(xa + (xb - xa) * t, y0 + (H + 0.03) / 2, za + (zb - za) * t, 0)); }
+  grp.add(pb.mesh());
+}
+const CLOS = { street: new THREE.Group(), east: new THREE.Group() };
+scene.add(CLOS.street, CLOS.east);
+{ // sur rue : muret de 60 cm enduit comme la maison + grillage de 1 m, de l'accès au lot jusqu'à la limite est (interrompu au droit des coffrets) ; haie plantée derrière
+  const B = nbBuilder(CLOS.street), wallM = nbRender(PAL.render[0].c), wz0 = 0.02, wz1 = 0.22, wzc = (wz0 + wz1) / 2, yTop = GROUND + 0.60;
+  for (const s of [[4.03, 5.62], [6.63, 16.78]]) {
+    B.box(wallM, s[0], s[1], GROUND, yTop, wz0, wz1);
+    meshFence(CLOS.street, s[0] + 0.03, wzc, s[1] - 0.03, wzc, yTop, 1.0);
+  }
+  B.done();
+  const hb = new Batch(M.leaf); hedgeRow(hb, 4.45, 0.55, 16.25, 0.55, 0.5, 1.5, 0.6, 11); CLOS.street.add(hb.mesh());
+}
+{ // limite est (avec le lot 18) : grillage seul, 1,50 m, sur la limite ; haie plantée côté maison
+  const xe = z => 16.82 - 0.503 * z / 23.8;
+  meshFence(CLOS.east, xe(0.25) - 0.05, 0.25, xe(23.2) - 0.05, 23.2, GROUND, 1.5);
+  const hb = new Batch(M.leaf); hedgeRow(hb, xe(1.15) - 0.5, 1.15, xe(22.6) - 0.5, 22.6, 0.5, 1.5, 0.6, 19); CLOS.east.add(hb.mesh());
 }
 
 function mobileOcc() {                    // hauteur masquée en bas par la barre d'onglets et la feuille ouverte (téléphone)
@@ -1937,6 +1999,8 @@ $('#doorColor').addEventListener('input', e => {
 });
 $('#limitsToggle').addEventListener('change', e => { limits.visible = e.target.checked; invalidate(); });
 $('#nbToggle').addEventListener('change', refreshNeighbors);
+$('#fenceStreetToggle').addEventListener('change', e => { CLOS.street.visible = e.target.checked; invalidate(true); });
+$('#fenceEastToggle').addEventListener('change', e => { CLOS.east.visible = e.target.checked; invalidate(true); });
 
 /* ===== 13. Surfaces du tableau des plans ===== */
 (function () {
