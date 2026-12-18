@@ -29,7 +29,7 @@
   --accent:#7ba6ff; --accent-ink:#0b1220; --shadow:0 8px 30px rgba(0,0,0,.5); color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{height:100%}
+html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-body);overflow:hidden}
 #app{position:relative;height:100%;overflow:hidden}
 #stage{position:absolute;inset:0;touch-action:none}
@@ -56,7 +56,9 @@ button{cursor:pointer;touch-action:manipulation}
 .row output{font:500 12px var(--f-mono);color:var(--ink2);min-width:44px;text-align:right}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
 .btn{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:7px 6px;font:600 12px var(--f-disp);letter-spacing:.08em;text-transform:uppercase;text-align:center}
-.btn:hover{border-color:var(--accent)}
+.btn{transition:background .12s,border-color .12s}
+.btn:hover{border-color:var(--accent);background:var(--panel)}
+.btn[aria-pressed="true"]:hover{background:var(--accent)}
 .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 input[type=range]{width:100%;accent-color:var(--accent);min-width:0}
 input[type=date]{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:5px 8px;font-family:var(--f-mono);font-size:12px;color-scheme:inherit}
@@ -91,7 +93,7 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
 .chip{width:34px;height:34px;border-radius:50%;padding:0;background:var(--sw);border:1px solid rgba(0,0,0,.3);box-shadow:inset 0 0 0 2px var(--panel);cursor:pointer}
 .chip[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:1px}
 .proom{margin-bottom:6px}
-.fcat .fcat-h{grid-column:1/-1;margin-top:6px;font:600 11px var(--f-disp);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink)}
+.fcat .fcat-h{grid-column:1/-1;margin-top:6px;font:600 11px var(--f-disp);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
 .fcat .btn{text-transform:none;letter-spacing:.02em;font-size:13px;font-weight:500;text-align:left;padding:7px 8px}
 .btn.danger{color:#b3261e;border-color:rgba(179,38,30,.4)}
 .btn.sm{font-size:11px;padding:6px 4px}
@@ -166,6 +168,48 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
   .fcat .btn{padding:11px 8px}
   .fsrow{margin-top:14px}
 }
+/* ===== Ordinateur (> 760 px) : colonne latérale à onglets (une section à la fois, comme sur téléphone), barre du soleil centrée dans la scène, raccourcis clavier ===== */
+@media (min-width:761px){
+  :root{--sbw:clamp(320px,24vw,404px)}
+  #dock{display:flex;position:absolute;z-index:5;left:16px;top:68px;width:var(--sbw);height:56px;padding:5px 6px 0;gap:2px;background:var(--panel);border:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;box-shadow:var(--shadow)}
+  #dock button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px 5px;border:0;border-bottom:2px solid transparent;border-radius:6px 6px 0 0;background:transparent;color:var(--ink2);font:600 11px/1 var(--f-disp);letter-spacing:.1em;text-transform:uppercase;transition:background .12s,color .12s}
+  #dock button:hover{background:var(--panel2);color:var(--ink)}
+  #dock button[aria-pressed="true"]{color:var(--accent);border-bottom-color:var(--accent);background:var(--panel2)}
+  #dock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #dock .sun{display:none}
+  #app:has(#panel[hidden]) #dock{display:none}
+
+  #panelBtn{transition:background .12s,border-color .12s}
+  #panelBtn:hover{border-color:var(--accent)}
+  #panelBtn[aria-expanded="true"]::before{content:"‹ "}
+  #panelBtn[aria-expanded="false"]::before{content:"› "}
+  #panel{top:124px;bottom:auto;height:auto;max-height:calc(100% - 140px);width:var(--sbw);border-top:0;border-radius:0 0 8px 8px;padding:0 16px 16px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overscroll-behavior:contain}
+  #panel details{display:none;border:0;padding:0}
+  #panel details>summary{display:none}
+  #app[data-sheet="views"] #panel details[data-sec="views"],#app[data-sheet="cut"] #panel details[data-sec="cut"],#app[data-sheet="furn"] #panel details[data-sec="furn"],
+  #app[data-sheet="doors"] #panel details[data-sec="doors"],#app[data-sheet="areas"] #panel details[data-sec="areas"],#app[data-sheet="areas"] #panel details[data-sec="paint"]{display:block}
+  #panel .shead{display:flex;position:sticky;top:0;z-index:1;align-items:center;padding:14px 0 6px;background:var(--panel)}
+  #panel .shClose{display:none}
+  #panel .shTitle{font:700 17px var(--f-disp);letter-spacing:.1em;text-transform:uppercase}
+  #panel .legal{display:none}
+  #app[data-sheet="areas"] #panel .legal{display:block}
+  .grid{gap:8px}
+  .btn{padding:8px 6px}
+
+  #timebar{left:calc(var(--sbw) + 32px);right:16px;max-width:880px;margin-inline:auto;padding:10px 16px}
+  #app:has(#panel[hidden]) #timebar{left:16px}
+  #tip{right:16px;top:56px;bottom:auto}
+  #err{bottom:92px}
+
+  /* pastille de raccourci clavier sur les boutons de point de vue */
+  @media (hover:hover) and (pointer:fine){
+    #views .btn[data-key]{position:relative}
+    #views .btn[data-key]::after{content:attr(data-key);position:absolute;top:3px;right:5px;font:500 9px/1 var(--f-mono);color:var(--ink2);opacity:.7;letter-spacing:0}
+    #views .btn[data-key][aria-pressed="true"]::after{color:var(--accent-ink)}
+  }
+}
+@media (min-width:761px) and (max-width:1100px){#tip{display:none}}
+@media (min-width:1700px){body{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -177,24 +221,24 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
     <h1>Maison 3D</h1>
     <p>Rendu d’après plans provisoires</p>
   </div>
-  <button id="panelBtn" type="button" aria-expanded="true">Réglages</button>
+  <button id="panelBtn" type="button" aria-expanded="true" title="Afficher / masquer le panneau (touche P)">Réglages</button>
 
   <aside id="panel" aria-label="Réglages">
     <div class="shead"><b class="shTitle"></b><button type="button" class="shClose" aria-label="Fermer">×</button></div>
     <details open data-sec="views">
       <summary>Point de vue</summary>
       <div class="grid" id="views">
-        <button class="btn" data-view="nord">Rue (nord)</button>
-        <button class="btn" data-view="sud">Jardin (sud)</button>
-        <button class="btn" data-view="est">Est</button>
-        <button class="btn" data-view="ouest">Ouest</button>
-        <button class="btn" data-view="dessus">Dessus</button>
-        <button class="btn" data-view="libre">Retour</button>
+        <button class="btn" data-view="nord" data-key="1" title="Rue (nord) (touche 1)">Rue (nord)</button>
+        <button class="btn" data-view="sud" data-key="2" title="Jardin (sud) (touche 2)">Jardin (sud)</button>
+        <button class="btn" data-view="est" data-key="3" title="Est (touche 3)">Est</button>
+        <button class="btn" data-view="ouest" data-key="4" title="Ouest (touche 4)">Ouest</button>
+        <button class="btn" data-view="dessus" data-key="5" title="Dessus (touche 5)">Dessus</button>
+        <button class="btn" data-view="libre" data-key="6" title="Retour (touche 6)">Retour</button>
       </div>
     </details>
     <details open data-sec="cut">
       <summary>Coupe et intérieur</summary>
-      <label class="chk"><input type="checkbox" id="roofToggle" checked>Toiture</label>
+      <label class="chk" title="Touche T"><input type="checkbox" id="roofToggle" checked>Toiture</label>
       <div class="row"><label for="cut">Hauteur de coupe</label><output id="cutOut">3,2 m</output></div>
       <input type="range" id="cut" min="0.3" max="3.2" step="0.05" value="3.2">
       <label class="chk"><input type="checkbox" id="labelsToggle">Noms et surfaces des pièces</label>
@@ -292,7 +336,7 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
 
   <div id="timebar">
     <div class="shead"><b class="shTitle"></b><button type="button" class="shClose" aria-label="Fermer">×</button></div>
-    <button id="play" type="button" aria-label="Lire la journée">▶</button>
+    <button id="play" type="button" aria-label="Lire la journée" title="Lire / mettre en pause (Espace)">▶</button>
     <div class="clock" id="clock">15:00</div>
     <div class="slider"><input type="range" id="time" min="5" max="22" step="0.05" value="15" aria-label="Heure de la journée"></div>
     <input type="date" id="date" aria-label="Date">
@@ -1589,7 +1633,7 @@ function resize() {                       // décale la scène vers la droite qu
   if (!w || !h) return;                   // conteneur pas encore dimensionné (iframe masqué ou à 0 px) : on attend
   if (viewReady) autoPanel(w);
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; const shift = (p && !p.hidden && w > 760) ? 164 : 0, shiftY = w <= 760 ? mobileOcc() / 2 : 0;
+  camera.aspect = w / h; const shift = (p && !p.hidden && w > 760) ? Math.round((p.offsetWidth + 16) / 2) : 0, shiftY = w <= 760 ? mobileOcc() / 2 : 0;
   camera.setViewOffset(w, h, -shift, shiftY, w, h); camera.updateProjectionMatrix(); invalidate();
   if (!sizedOnce) { sizedOnce = true; if (viewReady) onFirstSize(); }
 }
@@ -1735,6 +1779,8 @@ refreshSun();
 
 /* ===== 15. Panneau et boucle de rendu ===== */
 const panel = $('#panel'), panelBtn = $('#panelBtn');
+const TIP_DEFAULT = matchMedia('(pointer:fine)').matches ? 'Glisser : tourner · Clic droit : déplacer · Molette : zoom · Touches 1 à 6 : vues' : 'Glisser : tourner · Molette ou pincer : zoom';
+$('#tip').textContent = TIP_DEFAULT;
 panel.hidden = matchMedia('(max-width:760px)').matches; panelBtn.setAttribute('aria-expanded', String(!panel.hidden));
 panelBtn.addEventListener('click', () => { panelAuto = false; panel.hidden = !panel.hidden; panelBtn.setAttribute('aria-expanded', String(!panel.hidden)); resize(); });
 resize();
@@ -1743,7 +1789,8 @@ resize();
 const appEl = $('#app'), SHEETS = { views: 'Point de vue', cut: 'Coupe et intérieur', furn: 'Mobilier', doors: 'Portes intérieures (7)', areas: 'Surfaces et peintures', sun: 'Soleil et heure' };
 const isPhone = () => matchMedia('(max-width:760px)').matches;
 function setSheet(name) {
-  if (name === appEl.dataset.sheet) name = '';
+  if (isPhone()) { if (name === appEl.dataset.sheet) name = ''; }
+  else if (!name || name === 'sun') name = appEl.dataset.sheet && appEl.dataset.sheet !== 'sun' ? appEl.dataset.sheet : 'views';   // ordinateur : une section est toujours affichée, le soleil a sa barre
   appEl.dataset.sheet = name;
   document.querySelectorAll('#dock button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sheet === name)));
   document.querySelectorAll('.shTitle').forEach(t => t.textContent = SHEETS[name] || '');
@@ -1755,11 +1802,29 @@ function setSheet(name) {
   requestAnimationFrame(resize);
 }
 appEl.dataset.sheet = '';
+const mqPhone = matchMedia('(max-width:760px)');
+function syncSheetToLayout() { const cur = appEl.dataset.sheet; if (mqPhone.matches) { if (cur) setSheet(cur); } else setSheet(cur); }   // téléphone : feuille fermée ; ordinateur : une section ouverte
+syncSheetToLayout(); mqPhone.addEventListener('change', syncSheetToLayout);
 document.querySelectorAll('#dock button').forEach(b => b.addEventListener('click', () => setSheet(b.dataset.sheet)));
 document.querySelectorAll('.shClose').forEach(b => b.addEventListener('click', () => setSheet('')));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && appEl.dataset.sheet) setSheet(''); });
 // choisir un point de vue ferme la feuille pour voir le résultat
 document.querySelectorAll('#views .btn, #seeDoors, #seeLiving, #seeBeds, #seeBeds2').forEach(b => b.addEventListener('click', () => { if (isPhone() && appEl.dataset.sheet) setSheet(''); }));
+
+/* ===== 15c. Raccourcis clavier (ordinateur) : 1 à 6 points de vue, T toiture, Espace lecture du soleil, P panneau ===== */
+const KEY_VIEWS = ['nord', 'sud', 'est', 'ouest', 'dessus', 'libre'];
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.repeat) return;
+  const t = e.target, tag = t && t.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable) || !$('#furnIO').hidden) return;
+  const k = e.key.toLowerCase();
+  if (k >= '1' && k <= '6') goView(KEY_VIEWS[+k - 1]);
+  else if (k === 't') $('#roofToggle').click();
+  else if (k === 'p' && !isPhone()) panelBtn.click();
+  else if (k === ' ' && tag !== 'BUTTON') $('#play').click();
+  else return;
+  e.preventDefault();
+});
 
 // Si la page a été chargée dans un conteneur de taille nulle, la vue initiale et le panneau sont réglés à la première vraie taille.
 function onFirstSize() {
@@ -1925,12 +1990,12 @@ function syncUI() {
 function setEdit(on) {
   FE.edit = on; if (!on) FE.sel = null;
   const b = $('#furnEdit'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Terminer l’édition' : 'Modifier l’agencement';
-  $('#tip').textContent = on ? 'Glisser un meuble : le déplacer · ailleurs : tourner la vue' : 'Glisser : tourner · Molette ou pincer : zoom';
+  $('#tip').textContent = on ? 'Glisser un meuble : le déplacer · ailleurs : tourner la vue' : TIP_DEFAULT;
   setOutline(); syncUI(); invalidate();
 }
 function openFurnSettings() {
   if (isPhone()) { setSheet('furn'); return; }
-  panelAuto = false; panel.hidden = false; panelBtn.setAttribute('aria-expanded', 'true'); resize();
+  panelAuto = false; panel.hidden = false; panelBtn.setAttribute('aria-expanded', 'true'); setSheet('furn'); resize();
   const d = panel.querySelector('details[data-sec="furn"]'); d.open = true; $('#furnSel').scrollIntoView({ block: 'nearest' });
 }
 
