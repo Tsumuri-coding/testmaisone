@@ -82,6 +82,12 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
 /* mobilier : barre flottante du meuble sélectionné + réglages */
 #furnBar{position:absolute;z-index:5;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:4px 4px 4px 12px;max-width:calc(100% - 32px)}
 #furnBar[hidden]{display:none}
+#povBar{position:absolute;z-index:5;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:5px 5px 5px 14px;max-width:calc(100% - 24px);font:500 12px/1.3 var(--f-mono);color:var(--ink2)}
+#povBar[hidden]{display:none}
+#povBar b{font:600 13px var(--f-disp);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+#povBar .t{display:none}
+#povBar button{flex:none;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);padding:9px 14px;font:600 13px var(--f-disp);letter-spacing:.08em;text-transform:uppercase}
+.pov #tip,.pov #furnBar{display:none}
 #furnBar b{font:600 13px var(--f-disp);letter-spacing:.08em;text-transform:uppercase;margin-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #furnBar button{flex:none;width:40px;height:40px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center;color:var(--ink)}
 #furnBar button:hover{background:var(--panel2)}
@@ -163,6 +169,10 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
   #err{bottom:calc(80px + env(safe-area-inset-bottom))}
   #furnBar{top:auto;bottom:calc(74px + env(safe-area-inset-bottom));padding:4px 4px 4px 12px}
   #furnBar button{width:44px;height:44px}
+  #povBar{top:auto;left:8px;right:8px;transform:none;max-width:none;justify-content:space-between;bottom:calc(74px + env(safe-area-inset-bottom));gap:8px}
+  #povBar .k{display:none}
+  #povBar .t{display:inline}
+  #povBar button{padding:12px 14px}
   #app[data-sheet]:not([data-sheet=""]) #furnBar{display:none}
   #dock button{letter-spacing:.02em;font-size:10px;padding:5px 1px}
   .fcat .btn{padding:11px 8px}
@@ -234,11 +244,13 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
         <button class="btn" data-view="ouest" data-key="4" title="Ouest (touche 4)">Ouest</button>
         <button class="btn" data-view="dessus" data-key="5" title="Dessus (touche 5)">Dessus</button>
         <button class="btn" data-view="libre" data-key="6" title="Retour (touche 6)">Retour</button>
+        <button class="btn" id="povBtn" type="button" data-key="V" aria-pressed="false" title="Visite à hauteur d’homme, 1,80 m (touche V)" style="grid-column:1/-1">Visite à 1,80 m</button>
       </div>
     </details>
     <details open data-sec="cut">
       <summary>Coupe et intérieur</summary>
       <label class="chk" title="Touche T"><input type="checkbox" id="roofToggle" checked>Toiture</label>
+      <label class="chk"><input type="checkbox" id="ceilToggle" checked>Plafond (2,45 m)</label>
       <div class="row"><label for="cut">Hauteur de coupe</label><output id="cutOut">3,2 m</output></div>
       <input type="range" id="cut" min="0.3" max="3.2" step="0.05" value="3.2">
       <label class="chk"><input type="checkbox" id="labelsToggle">Noms et surfaces des pièces</label>
@@ -323,6 +335,8 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
     <button type="button" class="act" id="fbDel" aria-label="Supprimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
     <button type="button" id="fbDone">Terminer</button>
   </div>
+
+  <div id="povBar" hidden role="status"><b>Visite · 1,80 m</b><span class="k">Glisser : regarder · Clic au sol : y aller · ZQSD ou flèches : marcher · Maj : plus vite · Échap : quitter</span><span class="t">Glisser : regarder · Toucher le sol : y aller</span><button type="button" id="povExit">Quitter</button></div>
 
   <div id="furnIO" hidden role="dialog" aria-modal="true" aria-label="Exporter ou importer l’agencement">
     <div class="box">
@@ -712,7 +726,7 @@ function addOpening(B, w, o, d, nOut, ang, th, head) {
   if (o.t === 'door') {                                   // porte d'entrée pleine avec vitrage cintré
     put(B.frame, bx(W - 0.04, Hh - 0.02, 0.05), yc - 0.01, off);
     const arch = new THREE.Shape(); arch.moveTo(-0.17, 0); arch.lineTo(0.17, 0); arch.lineTo(0.17, 0.5); arch.absarc(0, 0.5, 0.17, 0, Math.PI, false); arch.lineTo(-0.17, 0);
-    put(B.glass, new THREE.ShapeGeometry(arch), sill + Hh * 0.52, off + 0.03); put(B.metal, bx(0.03, 0.03, 0.08), yc - 0.05, off + 0.04, 0.34);
+    put(B.dglass, new THREE.ShapeGeometry(arch), sill + Hh * 0.52, off + 0.03);   // vitrage de porte : pas un obstacle pour la visite put(B.metal, bx(0.03, 0.03, 0.08), yc - 0.05, off + 0.04, 0.34);
     return;
   }
   put(B.frame, bx(W, fw, 0.08), sill + fw / 2, off); put(B.frame, bx(W, fw, 0.08), head - fw / 2, off);
@@ -740,14 +754,19 @@ function rebuildWalls(cutH) {
   while (wallsG.children.length) { const c = wallsG.children[0]; wallsG.remove(c); c.geometry && c.geometry.dispose(); }
   shutters.length = 0;
   const B = { wall: new Batch(M.wall, true), plain: new Batch(M.plain, true), frame: new Batch(M.frame), glass: new Batch(M.glass), sill: new Batch(M.sillStone),
-              line: new Batch(M.garageLine), metal: new Batch(M.metal), shutterHost: wallsG };
+              line: new Batch(M.garageLine), metal: new Batch(M.metal), dglass: new Batch(M.glass), shutterHost: wallsG };
   for (const w of EXT) buildWall(B, w, cutH);
   for (const w of PART) buildWall(B, Object.assign({ top: CEIL }, w), cutH);
-  for (const k of ['wall', 'plain', 'frame', 'glass', 'sill', 'line', 'metal']) if (B[k].P.length) { const m = B[k].mesh(); if (k === 'glass') m.castShadow = false; wallsG.add(m); }
+  for (const k of ['wall', 'plain', 'frame', 'glass', 'dglass', 'sill', 'line', 'metal']) if (B[k].P.length) { const m = B[k].mesh(); if (k === 'glass' || k === 'dglass') m.castShadow = false; m.userData.solid = k === 'wall' || k === 'plain' || k === 'glass'; wallsG.add(m); }
   setShutters(SHUT.f);                    // les volets recréés reprennent le réglage (ils naissaient fermés)
   invalidate(true);
 }
 
+const ceilG = new THREE.Group(); house.add(ceilG);
+function buildCeiling() {                  // plafond plaques de plâtre sous combles, à 2,45 m, sur la partie habitable (le garage n'a pas de plafond sur la coupe BB)
+  const m = polyFloor([[T, T], [uwi(T), T], [uwi(3.44), 3.44], [9.83, 3.44], [9.83, 9.01], [T, 9.01]], std({ color: '#f3f1ec', emissive: '#36302a', roughness: 0.95, side: THREE.DoubleSide }), CEIL);   // léger éclairage propre : sans lui, la face vue d'en dessous ne reçoit que la lumière « sol » (verte) de l'hémisphère
+  m.castShadow = true; ceilG.add(m);
+}
 const bedFloors = [];
 function setBedFloor(on) { PAINT.parquet = on ? 1 : 0; for (const m of bedFloors) m.material = on ? M.parquet : M.screed; invalidate(true); }
 function buildFloors() {
@@ -1667,7 +1686,7 @@ const lot = new THREE.Mesh(shp(LOT), M.grass);
 lot.rotation.x = -Math.PI / 2; lot.position.y = GROUND; lot.receiveShadow = true; scene.add(lot);
 scene.add(flat(220, 6.3, tiled(M.asphalt, 220, 6.3), 8, GROUND - 0.05, -4.35), box(220, 0.16, 0.2, M.curb, 8, GROUND - 0.02, -1.25),
           flat(220, 1.2, tiled(M.verge, 220, 1.2), 8, GROUND - 0.015, -0.6));
-const gr = new THREE.Mesh(shp([[0, 0], [4.03, 0], [4.03, 5.43], [-0.11, 5.43]]), M.gravel);
+const gr = new THREE.Mesh(shp([[0, 0], [4.03, 0], [4.03, 4.43], [5.23, 4.43], [5.23, 5.43], [-0.11, 5.43]]), M.gravel);   // accès 4,03 × 5,43 + 1,20 × 1,00 jusqu'à la porte d'entrée (plan de masse)
 gr.rotation.x = -Math.PI / 2; gr.position.y = GROUND + 0.012; gr.receiveShadow = true; scene.add(gr);   // accès au garage
 
 // haie existante au sud et arbre à haute tige à planter
@@ -1988,7 +2007,7 @@ function applySun(dateStr, hours) {
   $('#sunInfo').textContent = deg > 0 ? `Soleil : hauteur ${deg.toFixed(0)}° · ${dirs[Math.round(az / (Math.PI / 4)) % 8]} ${(az * 180 / Math.PI).toFixed(0)}°` : 'Soleil sous l’horizon';
 }
 /* ===== 9. Initialisation de la maison ===== */
-buildFloors(); buildKitchen(); buildDoors(); buildRoof(); rebuildWalls(3.2); setShutters(0); buildLabels(); labelsG.visible = false;
+buildFloors(); buildCeiling(); buildKitchen(); buildDoors(); buildRoof(); rebuildWalls(3.2); setShutters(0); buildLabels(); labelsG.visible = false;
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
   while (labelsG.children.length) labelsG.remove(labelsG.children[0]); buildLabels(); invalidate();
 });
@@ -2012,6 +2031,7 @@ const fitK = () => Math.max(1, 1.05 / Math.pow(camera.aspect || 1, 0.95));   // 
 const viewPos = v => { const t = new THREE.Vector3(...v.t); return new THREE.Vector3(...v.p).sub(t).multiplyScalar(Math.min(fitK(), v.maxK || 9)).add(t); };
 function goView(name) {
   const v = VIEWS[name]; if (!v) return;
+  if (POV.on) exitPov(false);
   userMoved = true; ZOOM.to = null;
   NB.hide = name === 'est' ? 'L' : name === 'ouest' ? 'R' : ''; refreshNeighbors();   // le voisin situé entre la caméra et la maison est masqué
   tween = { t0: performance.now(), dur: 900, p0: camera.position.clone(), t0v: controls.target.clone(), p1: viewPos(v), t1: new THREE.Vector3(...v.t) };
@@ -2043,11 +2063,13 @@ controls.addEventListener('start', () => { tween = null; userMoved = true; });
 let cutH = 3.2, rebuildPending = false;
 function refreshVisibility() {
   roofG.visible = $('#roofToggle').checked && cutH >= 3.15;
+  ceilG.visible = $('#ceilToggle').checked && cutH >= CEIL;
   labelsG.visible = $('#labelsToggle').checked;
   kitchenG.visible = $('#kitchenToggle').checked; doorsG.visible = $('#doorsToggle').checked;
   invalidate(true);
 }
 $('#roofToggle').addEventListener('change', refreshVisibility);
+$('#ceilToggle').addEventListener('change', refreshVisibility);
 $('#labelsToggle').addEventListener('change', refreshVisibility);
 $('#kitchenToggle').addEventListener('change', refreshVisibility);
 $('#doorsToggle').addEventListener('change', refreshVisibility);
@@ -2128,10 +2150,116 @@ function syncSheetToLayout() { const cur = appEl.dataset.sheet; if (mqPhone.matc
 syncSheetToLayout(); mqPhone.addEventListener('change', syncSheetToLayout);
 document.querySelectorAll('#dock button').forEach(b => b.addEventListener('click', () => setSheet(b.dataset.sheet)));
 document.querySelectorAll('.shClose').forEach(b => b.addEventListener('click', () => setSheet('')));
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && appEl.dataset.sheet) setSheet(''); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && appEl.dataset.sheet && !POV.on) setSheet(''); });
 // choisir un point de vue ferme la feuille pour voir le résultat
 document.querySelectorAll('#views .btn, #seeDoors, #seeLiving, #seeBeds, #seeBeds2').forEach(b => b.addEventListener('click', () => { if (isPhone() && appEl.dataset.sheet) setSheet(''); }));
 
+/* ===== 15d. Visite à hauteur d'homme : personnage de 1,80 m (yeux à 1,68 m), regard libre, marche au clavier, à la molette ou en touchant le sol.
+   Les murs, vitrages, meubles de cuisine, clôtures et maisons voisines arrêtent la marche ; les portes (intérieures, d'entrée, de garage) se franchissent. */
+const POV = { on: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, keys: new Set(), dest: null, drag: null, t: 0, eye: 1.68, dirty: false, saved: null };
+const povBar = $('#povBar'), povRay = new THREE.Raycaster(), POV_R = 0.22;
+function floorAt(x, z) {                                  // niveau du sol sous les pieds (monde → plan : u = 13,09 − x, v = 14,80 − z)
+  const u = HOUSE_POS.x - x, v = HOUSE_POS.z - z;
+  if (v >= 0 && v <= DEPTH && u >= 0 && u <= uw(v)) return (u > 10.04 && v > 3.65) ? GFLOOR : 0;
+  if (v < 0 && v >= -3.6 && u >= 6.2 && u <= uw(v)) return GFLOOR;                    // terrasse
+  return GROUND;
+}
+function povSolids() {
+  const out = wallsG.children.filter(m => m.userData.solid);
+  for (const g of [kitchenG, NB.R, NB.L, CLOS.street, CLOS.east]) if (g.visible) out.push(g);
+  return out;
+}
+function povBlocked(x, z, dx, dz, dist) {                 // obstacle devant le personnage, à 0,45 m et 1,20 m du sol
+  const L = Math.hypot(dx, dz); if (L < 1e-6) return false;
+  const dir = new THREE.Vector3(dx / L, 0, dz / L), y0 = floorAt(x, z), sol = povSolids();
+  for (const h of [0.45, 1.2]) {
+    povRay.set(new THREE.Vector3(x, y0 + h, z), dir); povRay.far = dist + POV_R; povRay.camera = camera;
+    if (povRay.intersectObjects(sol, true).some(i => !i.object.isSprite)) return true;   // les étiquettes de cotes ne sont pas des obstacles
+  }
+  return false;
+}
+function povStep(ts) {
+  const dt = POV.t ? Math.min(0.1, (ts - POV.t) / 1000) : 0.016; POV.t = ts;
+  const k = POV.keys; let mf = 0, ms = 0, turn = 0, moved = false;
+  if (k.has('KeyW') || k.has('ArrowUp')) mf += 1;          // codes physiques : Z Q S D sur un clavier AZERTY, W A S D en QWERTY
+  if (k.has('KeyS') || k.has('ArrowDown')) mf -= 1;
+  if (k.has('KeyA')) ms -= 1; if (k.has('KeyD')) ms += 1;
+  if (k.has('ArrowLeft')) turn += 1; if (k.has('ArrowRight')) turn -= 1;
+  if (turn) { POV.yaw += turn * dt * 1.6; moved = true; }
+  const sp = (k.has('ShiftLeft') || k.has('ShiftRight')) ? 2.6 : 1.3, sy = Math.sin(POV.yaw), cy = Math.cos(POV.yaw);
+  let dx = 0, dz = 0;
+  if (mf || ms) {
+    POV.dest = null; dx = -sy * mf + cy * ms; dz = -cy * mf - sy * ms; const L = Math.hypot(dx, dz); dx *= sp * dt / L; dz *= sp * dt / L;
+  } else if (POV.dest) {
+    const ex = POV.dest.x - POV.x, ez = POV.dest.z - POV.z, L = Math.hypot(ex, ez);
+    if (L < 0.04) POV.dest = null; else { const s = Math.min(L, 1.4 * dt * Math.min(1, 0.6 + L)); dx = ex / L * s; dz = ez / L * s; }
+  }
+  if (dx || dz) {
+    if (!povBlocked(POV.x, POV.z, dx, dz, Math.hypot(dx, dz))) { POV.x += dx; POV.z += dz; moved = true; }
+    else if (dx && !povBlocked(POV.x, POV.z, dx, 0, Math.abs(dx))) { POV.x += dx; moved = true; }   // glisse le long du mur
+    else if (dz && !povBlocked(POV.x, POV.z, 0, dz, Math.abs(dz))) { POV.z += dz; moved = true; }
+    else POV.dest = null;
+  }
+  const yT = floorAt(POV.x, POV.z) + POV.eye;                                          // marche du seuil (−0,20 → 0,00) adoucie
+  if (Math.abs(POV.y - yT) > 0.002) { POV.y += (yT - POV.y) * (1 - Math.exp(-dt * 10)); moved = true; }
+  if (moved || POV.dirty) { POV.dirty = false; camera.position.set(POV.x, POV.y, POV.z); camera.rotation.set(POV.pitch, POV.yaw, 0, 'YXZ'); return true; }
+  return false;
+}
+function enterPov() {
+  if (POV.on) return;
+  if (FE.edit) setEdit(false);
+  if (isPhone() && appEl.dataset.sheet) setSheet('');
+  POV.saved = { p: camera.position.clone(), t: controls.target.clone() };
+  tween = null; ZOOM.to = null; POV.on = true; POV.keys.clear(); POV.dest = null; POV.t = 0;
+  POV.x = 2.0; POV.z = 1.2;                                                            // départ : sur le chemin gravillonné, face à la porte d'entrée
+  POV.yaw = Math.atan2(-(4.45 - POV.x), -(5.43 - POV.z)); POV.pitch = -0.04; POV.y = floorAt(POV.x, POV.z) + POV.eye;
+  const c = $('#cut'); if (parseFloat(c.value) < 3.15) { c.value = 3.2; c.dispatchEvent(new Event('input')); }
+  const r = $('#roofToggle'); if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change')); }
+  NB.hide = ''; refreshNeighbors();
+  POV.lab = [limits, labelsG, ...NB.L.children.filter(o => o.isSprite)].map(o => [o, o.visible]); for (const [o] of POV.lab) o.visible = false;   // cotes et noms masqués : énormes à hauteur d'yeux
+  controls.enabled = false; camera.fov = 62; camera.near = 0.05; camera.updateProjectionMatrix();
+  document.querySelectorAll('#views .btn').forEach(b => b.setAttribute('aria-pressed', String(b.id === 'povBtn')));
+  povBar.hidden = false; appEl.classList.add('pov'); stage.style.cursor = 'grab'; POV.dirty = true; invalidate(true);
+}
+function exitPov(restore = true) {
+  if (!POV.on) return;
+  POV.on = false; POV.keys.clear(); POV.drag = null; povBar.hidden = true; appEl.classList.remove('pov'); stage.style.cursor = '';
+  $('#povBtn').setAttribute('aria-pressed', 'false');
+  camera.fov = 38; camera.near = 0.5; camera.updateProjectionMatrix();
+  if (POV.lab) for (const [o, v] of POV.lab) o.visible = v;
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); controls.target.copy(camera.position).addScaledVector(fwd, 6);   // l'orbite reprend autour du point regardé
+  controls.enabled = true;
+  if (restore && POV.saved) tween = { t0: performance.now(), dur: 900, p0: camera.position.clone(), t0v: controls.target.clone(), p1: POV.saved.p, t1: POV.saved.t };
+  invalidate(true);
+}
+$('#povBtn').addEventListener('click', () => { POV.on ? exitPov() : enterPov(); });
+$('#povExit').addEventListener('click', () => exitPov());
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!POV.on) return;
+  POV.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; renderer.domElement.setPointerCapture(e.pointerId); stage.style.cursor = 'grabbing';
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!POV.on || !POV.drag || e.pointerId !== POV.drag.id) return;
+  const dx = e.clientX - POV.drag.x, dy = e.clientY - POV.drag.y; POV.drag.x = e.clientX; POV.drag.y = e.clientY; POV.drag.moved += Math.abs(dx) + Math.abs(dy);
+  POV.yaw += dx * 0.0042; POV.pitch = THREE.MathUtils.clamp(POV.pitch + dy * 0.0042, -1.35, 1.35); POV.dirty = true; invalidate();
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!POV.on || !POV.drag || e.pointerId !== POV.drag.id) return;
+  const tap = POV.drag.moved < 6; POV.drag = null; stage.style.cursor = 'grab';
+  if (!tap) return;                                                                    // simple clic ou toucher : aller vers le point du sol visé
+  const rc = renderer.domElement.getBoundingClientRect(), ndc = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  povRay.setFromCamera(ndc, camera); povRay.far = Infinity;
+  const hit = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -floorAt(POV.x, POV.z));
+  if (povRay.ray.intersectPlane(plane, hit) && hit.distanceTo(camera.position) < 30) { POV.dest = { x: hit.x, z: hit.z }; invalidate(); }
+});
+window.addEventListener('keydown', e => {
+  if (!POV.on || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target && e.target.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'Escape') { exitPov(); return; }
+  if (/^(KeyW|KeyA|KeyS|KeyD|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) { POV.keys.add(e.code); e.preventDefault(); invalidate(); }
+});
+window.addEventListener('keyup', e => { POV.keys.delete(e.code); });
+window.addEventListener('blur', () => POV.keys.clear());
 /* ===== 15c. Raccourcis clavier (ordinateur) : 1 à 6 points de vue, T toiture, Espace lecture du soleil, P panneau ===== */
 const KEY_VIEWS = ['nord', 'sud', 'est', 'ouest', 'dessus', 'libre'];
 document.addEventListener('keydown', e => {
@@ -2142,6 +2270,7 @@ document.addEventListener('keydown', e => {
   if (k >= '1' && k <= '6') goView(KEY_VIEWS[+k - 1]);
   else if (k === 't') $('#roofToggle').click();
   else if (k === 'p' && !isPhone()) panelBtn.click();
+  else if (k === 'v') POV.on ? exitPov() : enterPov();
   else if (k === ' ' && tag !== 'BUTTON') $('#play').click();
   else return;
   e.preventDefault();
@@ -2174,6 +2303,10 @@ document.addEventListener('visibilitychange', () => invalidate());
    on cumule une distance cible proportionnelle au défilement réel, puis on l'atteint en douceur image par image. Le pincement tactile reste géré par OrbitControls. */
 const ZOOM = { to: null, t: 0 };
 stage.addEventListener('wheel', e => {
+  if (POV.on) {                                // visite : la molette fait avancer ou reculer d'un pas
+    e.preventDefault(); e.stopPropagation();
+    const s = -Math.sign(e.deltaY) * 0.5, b = POV.dest || POV; POV.dest = { x: b.x - Math.sin(POV.yaw) * s, z: b.z - Math.cos(POV.yaw) * s }; invalidate(); return;
+  }
   if (!controls.enabled || !controls.enableZoom) return;
   e.preventDefault(); e.stopPropagation();
   const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;   // lignes ou pages → pixels
@@ -2201,7 +2334,7 @@ function frame(ts) {
       if (Math.abs(nd - ZOOM.to) < 0.002 * ZOOM.to) { ZOOM.to = null; ZOOM.t = 0; }
       needsRender = true;
     }
-    const moved = controls.update();          // vrai seulement si la caméra bouge (amortissement compris)
+    const moved = POV.on ? povStep(ts) : controls.update();   // vrai seulement si la caméra bouge (amortissement compris)
     if (ts - lastRender > 1200) needsRender = true;   // filet de sécurité : un rendu par seconde au repos
     if (moved || needsRender) { needsRender = false; lastRender = ts; renderer.render(scene, camera); }
   } catch (err) { console.error(err); showError(err && err.message || 'erreur'); }
