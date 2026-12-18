@@ -246,6 +246,8 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:8px}
       <div class="row"><label for="shutters">Volets roulants</label><output id="shOut">ouverts</output></div>
       <input type="range" id="shutters" min="0" max="100" step="1" value="0">
       <label class="chk"><input type="checkbox" id="limitsToggle" checked>Limites du lot et cotes</label>
+      <label class="chk"><input type="checkbox" id="nbToggle" checked>Maisons voisines</label>
+      <p class="note">Voisins : volumes à l’échelle estimés d’après des photos de la rue (précision de l’ordre du demi-mètre). Les vues Est et Ouest masquent le voisin placé devant la caméra.</p>
     </details>
     <details open data-sec="furn">
       <summary>Mobilier</summary>
@@ -1578,7 +1580,7 @@ controls.maxPolarAngle = Math.PI / 2 - 0.03; controls.minDistance = 4; controls.
 const hemi = new THREE.HemisphereLight('#cfe3f5', '#7c8a63', 0.8); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff4e0', 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 160 });
+Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 160 });   // élargi pour les maisons voisines
 sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 sun.target.position.set(8, 0, 11); scene.add(sun, sun.target);
 
@@ -1620,6 +1622,186 @@ limits.children[0].computeLineDistances();
   const s = textSprite(l[0], null, { scale: 0.75, bg: 'rgba(255,224,102,.92)', depth: true }); s.position.set(l[1], 0.6, l[2]); limits.add(s);
 });
 const setback = textSprite('5,43 m', null, { scale: 0.75, depth: true }); setback.position.set(5.6, 0.9, 2.7); limits.add(setback);
+
+/* ===== 7b. Maisons voisines : gabarits à l'échelle, estimés d'après des photos de la rue (cotes approximatives, à vérifier sur les permis de construire)
+   Chaque maison est construite dans un repère local aligné sur la limite séparative (légèrement oblique) :
+   origine = coin du lot côté rue, z = distance à la rue le long de la limite, x = distance perpendiculaire à la limite.
+   Voisin de droite (vu de la rue) = à l'ouest : son garage est accolé au mur ouest de la maison, sur la limite.
+   Voisin de gauche = à l'est : maison supposée terminée, à 3 m de la limite. */
+const NB = { R: new THREE.Group(), L: new THREE.Group(), hide: '' };
+NB.R.rotation.y = Math.atan2(-0.483, 23.8);                               // limite ouest : (0,0) → (-0,483 ; 23,80)
+NB.L.position.set(16.82, 0, 0); NB.L.rotation.y = Math.atan2(-0.503, 23.8); // limite est : (16,82 ; 0) → (16,317 ; 23,80)
+scene.add(NB.R, NB.L);
+const nbRender = c => { const m = std({ color: c, map: TEX.render, bumpMap: TEX.render, bumpScale: 0.25 }); m.emissive = new THREE.Color(c).multiplyScalar(0.3); return m; };
+const NM = {
+  wallR: nbRender('#a07c6a'),                                             // enduit beige rosé (photo)
+  wallL: nbRender('#a8977c'),                                             // enduit ton pierre (hypothèse : maison encore en parpaings sur la photo)
+  roofR: std({ color: '#5b6066', map: TEX.tiles, bumpMap: TEX.tiles, bumpScale: 1.2, roughness: 0.8, side: THREE.DoubleSide }),   // tuiles gris anthracite (photo)
+  roofL: std({ color: '#5b6066', map: TEX.tiles, bumpMap: TEX.tiles, bumpScale: 1.2, roughness: 0.8, side: THREE.DoubleSide }),   // hypothèse
+  ridge: std({ color: '#4a4e53', roughness: 0.8 }),
+  glass: std({ color: '#2e3842', roughness: 0.2, metalness: 0.5 }),
+  door: std({ color: '#d9d9d4', roughness: 0.6 }),
+  block: std({ color: '#b4b0a6', map: TEX.concrete, roughness: 1 }),      // muret en blocs béton
+  panel: std({ color: '#3a4047', roughness: 0.6 }),                       // panneaux de clôture gris anthracite
+  meter: std({ color: '#e6dccb', roughness: 0.9 })
+};
+function nbBuilder(grp) {
+  const bts = new Map(), I4 = new THREE.Matrix4();
+  const bt = mat => { if (!bts.has(mat)) bts.set(mat, new Batch(mat)); return bts.get(mat); };
+  const B = {
+    box(mat, x0, x1, y0, y1, z0, z1) {                                    // parallélépipède entre deux coins
+      const w = x1 - x0, h = y1 - y0, d = z1 - z0, g = new THREE.BoxGeometry(w, h, d); uvScale(g, w, h, d, 0.5);
+      bt(mat).add(g, matY((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0));
+    },
+    poly(mat, pts, uvf) {                                                 // polygone convexe [[x,y,z]…]
+      const g = new THREE.BufferGeometry(), idx = [];
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(pts.flatMap(uvf), 2));
+      for (let i = 1; i < pts.length - 1; i++) idx.push(0, i, i + 1);
+      g.setIndex(idx); g.computeVertexNormals(); bt(mat).add(g, I4);
+    },
+    beam(mat, p0, p1, w, h) { const q = matBeam(p0, p1); bt(mat).add(new THREE.BoxGeometry(q.L, h, w), q.m); },
+    // ouverture plaquée sur une face : side N/S (face à z = c, s le long de x) ou E/W (face à x = c, s le long de z) ; n = sens de la normale (+1/-1)
+    open(side, c, s0, s1, y0, y1, kind = 'win') {
+      const alongX = side === 'N' || side === 'S', n = (side === 'S' || side === 'E') ? 1 : -1;
+      const fix = (a0, a1, b0, b1, t0, t1, mat) => {                     // t0, t1 : distances à la face, comptées vers l'extérieur
+        const p = c + n * t0, q = c + n * t1, lo = Math.min(p, q), hi = Math.max(p, q);
+        alongX ? B.box(mat, a0, a1, b0, b1, lo, hi) : B.box(mat, lo, hi, b0, b1, a0, a1);
+      };
+      if (kind === 'garage') {
+        fix(s0, s1, y0, y1, 0, 0.04, NM.door);
+        for (let i = 1; i < 5; i++) { const y = y0 + (y1 - y0) * i / 5; fix(s0 + 0.02, s1 - 0.02, y - 0.006, y + 0.006, 0.04, 0.05, M.garageLine); }
+        return;
+      }
+      if (kind === 'door') { fix(s0, s1, y0, y1, 0, 0.05, M.frame); fix(s0 + 0.08, s1 - 0.08, y0 + 0.02, y1 - 0.08, 0.05, 0.06, NM.door); return; }
+      fix(s0, s1, y0, y1, 0, 0.04, M.frame);
+      fix(s0 + 0.06, s1 - 0.06, y0 + 0.06, y1 - 0.06, 0.04, 0.05, NM.glass);
+      if (y0 > 0.3) fix(s0 - 0.04, s1 + 0.04, y0 - 0.04, y0, 0, 0.08, M.sillStone);
+      if (kind === 'grille') {                                            // barreaudage des fenêtres du voisin de droite
+        const nb = Math.max(2, Math.round((s1 - s0) / 0.13));
+        for (let i = 1; i < nb; i++) { const s = s0 + (s1 - s0) * i / nb; fix(s - 0.008, s + 0.008, y0 + 0.06, y1 - 0.06, 0.06, 0.075, M.dark); }
+        fix(s0 + 0.06, s1 - 0.06, (y0 + y1) / 2 - 0.008, (y0 + y1) / 2 + 0.008, 0.06, 0.075, M.dark);
+      }
+    },
+    // toit à 4 pans sur un rectangle de murs [x0,x1]×[z0,z1], murs arasés à yW, pente k, débord o
+    hip(mat, x0, x1, z0, z1, yW, k, o) {
+      const X0 = x0 - o, X1 = x1 + o, Z0 = z0 - o, Z1 = z1 + o, yE = yW + 0.12, W = X1 - X0, D = Z1 - Z0, h = Math.min(W, D) / 2, yR = yE + k * h;
+      const uvx = p => [p[0], p[2]], uvz = p => [p[2], p[0]];
+      if (W >= D) {
+        const zm = (Z0 + Z1) / 2, a = [X0 + h, yR, zm], b = [X1 - h, yR, zm];
+        B.poly(mat, [[X0, yE, Z0], [X1, yE, Z0], b, a], uvx); B.poly(mat, [[X1, yE, Z1], [X0, yE, Z1], a, b], uvx);
+        B.poly(mat, [[X0, yE, Z1], [X0, yE, Z0], a], uvz); B.poly(mat, [[X1, yE, Z0], [X1, yE, Z1], b], uvz);
+        if (b[0] > a[0]) B.beam(NM.ridge, a, b, 0.14, 0.07);
+        for (const q of [[X0, Z0, a], [X0, Z1, a], [X1, Z0, b], [X1, Z1, b]]) B.beam(NM.ridge, [q[0], yE, q[1]], q[2], 0.12, 0.05);
+      } else {
+        const xm = (X0 + X1) / 2, a = [xm, yR, Z0 + h], b = [xm, yR, Z1 - h];
+        B.poly(mat, [[X0, yE, Z1], [X0, yE, Z0], a, b], uvz); B.poly(mat, [[X1, yE, Z0], [X1, yE, Z1], b, a], uvz);
+        B.poly(mat, [[X1, yE, Z0], [X0, yE, Z0], a], uvx); B.poly(mat, [[X0, yE, Z1], [X1, yE, Z1], b], uvx);
+        if (b[2] > a[2]) B.beam(NM.ridge, a, b, 0.14, 0.07);
+        for (const q of [[X0, Z0, a], [X1, Z0, a], [X0, Z1, b], [X1, Z1, b]]) B.beam(NM.ridge, [q[0], yE, q[1]], q[2], 0.12, 0.05);
+      }
+      B.box(M.pvc, X0, X1, yW - 0.04, yW, Z0, Z1);                          // sous-face de débord
+      B.fascia(X0, X1, Z0, Z1, yE);
+      return yR;
+    },
+    fascia(X0, X1, Z0, Z1, yE, sides = 'NSEW') {                          // rives blanches
+      const t = 0.03, h = 0.17;
+      if (sides.includes('N')) B.box(M.pvc, X0, X1, yE - h, yE, Z0 - t, Z0);
+      if (sides.includes('S')) B.box(M.pvc, X0, X1, yE - h, yE, Z1, Z1 + t);
+      if (sides.includes('W')) B.box(M.pvc, X0 - t, X0, yE - h, yE, Z0, Z1);
+      if (sides.includes('E')) B.box(M.pvc, X1, X1 + t, yE - h, yE, Z0, Z1);
+    },
+    fence(xa, za, xb, zb, hWall, hTop, postStep = 2.5) {                  // muret en blocs + panneaux pleins sur poteaux
+      const L = Math.hypot(xb - xa, zb - za), ang = -Math.atan2(zb - za, xb - xa), cx = (xa + xb) / 2, cz = (za + zb) / 2;
+      const seg = (mat, len, y0, y1, th, off = 0) => { const g = new THREE.BoxGeometry(len, y1 - y0, th); uvScale(g, len, y1 - y0, th, 0.5); bt(mat).add(g, matY(cx, (y0 + y1) / 2, cz, ang)); };
+      seg(NM.block, L, GROUND, GROUND + hWall, 0.2); seg(NM.panel, L, GROUND + hWall, GROUND + hWall + 0.05, 0.24);
+      seg(NM.panel, L, GROUND + hWall + 0.05, GROUND + hTop, 0.04);
+      const n = Math.max(1, Math.round(L / postStep));
+      for (let i = 0; i <= n; i++) { const t = i / n; B.box(NM.panel, xa + (xb - xa) * t - 0.04, xa + (xb - xa) * t + 0.04, GROUND + hWall, GROUND + hTop + 0.03, za + (zb - za) * t - 0.04, za + (zb - za) * t + 0.04); }
+    },
+    done() { for (const b of bts.values()) grp.add(b.mesh()); }
+  };
+  return B;
+}
+function nbGround(grp, pts, mat, y) {                                    // surface au sol (x,z locaux)
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1])))), mat);
+  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; grp.add(m);
+}
+
+/* --- Voisin de droite (ouest), maison terminée : garage à pignon sur rue accolé sur la limite, volume à étage en retrait, porche à poteaux --- */
+(function buildRightNeighbor() {
+  const B = nbBuilder(NB.R), W = NM.wallR, F = 5.43;                     // F : façade du garage alignée sur celle de la maison
+  nbGround(NB.R, [[-16.82, 0], [0, 0], [0, 23.8], [-16.82, 23.8]], M.grass, GROUND - 0.004);
+  nbGround(NB.R, [[-4.5, 0], [-0.03, 0], [-0.03, F], [-4.5, F]], M.gravel, GROUND + 0.008);   // stationnement devant le garage (2 voitures)
+  // aile garage + cellier : 6,60 × 8,60 m, murs arasés à 2,85 m, toit 2 pans à 45 %, faîtage perpendiculaire à la rue
+  const gx0 = -6.6, gx1 = -0.02, gz0 = F, gz1 = F + 8.6, gyW = 2.85, gk = 0.45, gxm = (gx0 + gx1) / 2, gyE = gyW + 0.1, gyR = gyE + gk * (gx1 - gx0) / 2;
+  B.box(W, gx0, gx1, GROUND, gyW, gz0, gz1);
+  B.poly(W, [[gx1, gyW, gz0], [gx0, gyW, gz0], [gxm, gyR - 0.12, gz0]], p => [p[0] * 0.5, p[1] * 0.5]);   // pignon sur rue (face vers le nord)
+  B.poly(W, [[gx0, gyW, gz1], [gx1, gyW, gz1], [gxm, gyR - 0.12, gz1]], p => [p[0] * 0.5, p[1] * 0.5]);   // pignon arrière
+  const ow = 0.3, of = 0.25;
+  B.poly(NM.roofR, [[gx0 - ow, gyE - gk * ow, gz0 - of], [gxm, gyR, gz0 - of], [gxm, gyR, gz1 + of], [gx0 - ow, gyE - gk * ow, gz1 + of]], p => [p[2], p[0]]);
+  B.poly(NM.roofR, [[gxm, gyR, gz0 - of], [gx1, gyE, gz0 - of], [gx1, gyE, gz1 + of], [gxm, gyR, gz1 + of]], p => [p[2], p[0]]);
+  B.beam(NM.ridge, [gxm, gyR + 0.02, gz0 - of], [gxm, gyR + 0.02, gz1 + of], 0.14, 0.07);
+  for (const z of [gz0 - of, gz1 + of]) {                                 // rives blanches des pignons
+    B.beam(M.pvc, [gx0 - ow, gyE - gk * ow - 0.06, z], [gxm, gyR - 0.06, z], 0.04, 0.18);
+    B.beam(M.pvc, [gxm, gyR - 0.06, z], [gx1, gyE - 0.06, z], 0.04, 0.18);
+  }
+  B.fascia(gx0 - ow, gx1, gz0 - of, gz1 + of, gyE - gk * ow, 'W'); B.fascia(gx0, gx1, gz0 - of, gz1 + of, gyE, 'E');
+  B.open('N', gz0, -2.8, -0.4, GROUND + 0.04, 2.0, 'garage');            // porte sectionnelle 240 × 200
+  B.open('N', gz0, -5.25, -4.65, 1.45, 1.95, 'grille');                  // petite fenêtre barreaudée du cellier
+  // volume à étage : 9,00 × 7,80 m, murs arasés à 5,80 m, toit 4 pans à 32 %
+  const hx0 = -12.2, hx1 = -3.2, hz0 = F + 2.6, hz1 = hz0 + 7.8, hyW = 5.8;
+  B.box(W, hx0, hx1, GROUND, hyW, hz0, hz1);
+  B.hip(NM.roofR, hx0, hx1, hz0, hz1, hyW, 0.32, 0.4);
+  for (const s of [[-5.6, -4.7], [-8.0, -7.1]]) B.open('N', hz0, s[0], s[1], 3.85, 5.0, 'grille');   // 2 fenêtres d'étage sur rue
+  B.open('N', hz0, -8.8, -7.8, 0, 2.15, 'door'); B.open('N', hz0, -11.4, -10.2, 0.9, 2.15);         // entrée et fenêtre sous le porche
+  B.open('E', hx1, hz0 + 1.6, hz0 + 2.5, 3.85, 5.0, 'grille');           // fenêtre d'étage visible au-dessus du garage
+  for (const s of [[-11.2, -10.0], [-8.4, -7.2], [-5.4, -4.2]]) B.open('S', hz1, s[0], s[1], 3.85, 5.0);
+  B.open('S', hz1, -11.0, -8.6, 0, 2.15); B.open('S', hz1, -7.6, -5.2, 0, 2.15);
+  B.open('W', hx0, hz0 + 2.0, hz0 + 3.2, 3.85, 5.0); B.open('W', hx0, hz0 + 4.5, hz0 + 5.7, 0.9, 2.15);
+  // porche : toit en appentis de la façade jusqu'à 2,80 m, sur 3 poteaux
+  const px0 = -12.6, px1 = gx0, pz1 = hz0, pz0 = F + 0.5, pyH = 3.4, pyL = 2.85;
+  B.poly(NM.roofR, [[px0, pyL, pz0], [px1, pyL, pz0], [px1, pyH, pz1], [px0, pyH, pz1]], p => [p[0], p[2]]);
+  B.box(M.pvc, px0, px1, pyL - 0.17, pyL, pz0 - 0.03, pz0); B.box(M.pvc, px0 - 0.03, px0, pyL - 0.17, pyL, pz0, pz1);
+  for (const x of [-7.0, -9.8, -12.3]) B.box(W, x - 0.14, x + 0.14, GROUND, pyL - 0.1, pz0 + 0.12, pz0 + 0.4);
+  // clôture sur rue : retour depuis la façade puis le long de la rue (muret 0,65 m + panneaux, hauteur 1,75 m), coffret, boîte aux lettres
+  B.fence(-4.5, F - 0.1, -4.5, 0.25, 0.65, 1.75); B.fence(-4.5, 0.25, -16.7, 0.25, 0.65, 1.75);
+  B.box(NM.meter, -8.2, -7.1, GROUND, GROUND + 1.45, 0.05, 0.45);
+  B.box(NM.panel, -4.25, -4.2, GROUND, GROUND + 1.0, 0.55, 0.6); B.box(NM.panel, -4.5, -4.0, GROUND + 1.0, GROUND + 1.38, 0.4, 0.75);
+  // clôture sur la limite, derrière le garage jusqu'à la haie (muret 0,55 m + panneaux noirs, 1,60 m)
+  B.fence(-0.12, gz1 + 0.05, -0.12, 23.2, 0.55, 1.6);
+  B.done();
+})();
+
+/* --- Voisin de gauche (est), supposé terminé : volume à étage à 3 m de la limite, aile de plain-pied côté est --- */
+(function buildLeftNeighbor() {
+  const B = nbBuilder(NB.L), W = NM.wallL, F = 4.0;                      // F : recul estimé de la façade sur rue (photo)
+  nbGround(NB.L, [[0, 0], [16.82, 0], [16.82, 23.8], [0, 23.8]], M.grass, GROUND - 0.004);
+  // volume à étage : 7,00 × 8,60 m, murs arasés à 6,00 m, toit 4 pans à 32 % (hypothèse : la charpente est en cours de pose sur la photo)
+  const hx0 = 3.0, hx1 = 10.0, hz0 = F, hz1 = F + 8.6, hyW = 6.0;
+  B.box(W, hx0, hx1, GROUND, hyW, hz0, hz1);
+  B.hip(NM.roofL, hx0, hx1, hz0, hz1, hyW, 0.32, 0.4);
+  B.open('N', hz0, 4.35, 5.15, 1.1, 2.15); B.open('N', hz0, 6.3, 7.2, 0, 2.15, 'door'); B.open('N', hz0, 8.0, 9.2, 1.1, 2.15);
+  B.open('N', hz0, 4.5, 5.9, 4.0, 5.0); B.open('N', hz0, 8.05, 9.15, 4.0, 5.0);
+  B.box(W, 5.5, 5.9, GROUND, 2.4, hz0 - 0.3, hz0); B.box(W, 5.5, 8.1, 2.4, 2.8, hz0 - 0.3, hz0);   // poteau et poutre de l'entrée
+  B.open('W', hx0, hz0 + 1.0, hz0 + 1.8, 1.0, 2.15); B.open('W', hx0, hz0 + 1.2, hz0 + 1.8, 4.1, 5.0);   // fenêtres du pignon côté maison
+  B.open('W', hx0, hz0 + 5.0, hz0 + 6.2, 4.0, 5.0);
+  for (const s of [[3.8, 5.0], [7.8, 9.0]]) B.open('S', hz1, s[0], s[1], 4.0, 5.0);
+  B.open('S', hz1, 4.0, 6.4, 0, 2.15); B.open('S', hz1, 7.6, 9.0, 1.0, 2.15);
+  // aile de plain-pied : 6,40 × 6,50 m, murs arasés à 3,00 m, toit 4 pans à 32 %
+  const wx0 = hx1, wx1 = 16.4, wz0 = F, wz1 = F + 6.5, wyW = 3.0;
+  B.box(W, wx0, wx1, GROUND, wyW, wz0, wz1);
+  B.hip(NM.roofL, wx0, wx1, wz0, wz1, wyW, 0.32, 0.4);
+  B.open('N', wz0, 10.8, 12.4, 0, 2.15); B.open('N', wz0, 13.4, 15.8, GROUND + 0.04, 2.0, 'garage');
+  B.open('S', wz1, 11.5, 14.0, 0, 2.15);
+  B.done();
+})();
+// cote : jardin de 3 m entre la limite et le pignon du voisin de gauche
+{ const s = textSprite('3,00 m', null, { scale: 0.75, depth: true }); s.position.set(1.5, 0.6, 7.5); NB.L.add(s); }   // repère local du voisin : masquée avec lui
+function refreshNeighbors() {
+  const on = $('#nbToggle').checked;
+  NB.R.visible = on && NB.hide !== 'R'; NB.L.visible = on && NB.hide !== 'L'; invalidate(true);
+}
 
 function mobileOcc() {                    // hauteur masquée en bas par la barre d'onglets et la feuille ouverte (téléphone)
   const app = $('#app'), dk = $('#dock'), sh = app.dataset.sheet, st = $('#stage').getBoundingClientRect();
@@ -1697,6 +1879,7 @@ const viewPos = v => { const t = new THREE.Vector3(...v.t); return new THREE.Vec
 function goView(name) {
   const v = VIEWS[name]; if (!v) return;
   userMoved = true;
+  NB.hide = name === 'est' ? 'L' : name === 'ouest' ? 'R' : ''; refreshNeighbors();   // le voisin situé entre la caméra et la maison est masqué
   tween = { t0: performance.now(), dur: 900, p0: camera.position.clone(), t0v: controls.target.clone(), p1: viewPos(v), t1: new THREE.Vector3(...v.t) };
   document.querySelectorAll('#views .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === name && name !== 'libre')));
 }
@@ -1753,6 +1936,7 @@ $('#doorColor').addEventListener('input', e => {
   document.querySelectorAll('#doorList .btn').forEach(x => x.setAttribute('aria-pressed', 'false')); setDoorColor(e.target.value);
 });
 $('#limitsToggle').addEventListener('change', e => { limits.visible = e.target.checked; invalidate(); });
+$('#nbToggle').addEventListener('change', refreshNeighbors);
 
 /* ===== 13. Surfaces du tableau des plans ===== */
 (function () {
